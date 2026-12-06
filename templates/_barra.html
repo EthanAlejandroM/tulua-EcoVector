@@ -1,0 +1,14 @@
+<header class="barra">
+  <div class="marca">
+    <span class="logo" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
+    </span>
+    <span class="nombre-marca">TuluaEco-Vector</span>
+  </div>
+  <div class="barra-derecha">
+    <span class="chip">{{ 'Ciudadano' if session.rol == 'ciudadano' else 'Control de riesgo' }}</span>
+    <form method="post" action="{{ url_for('salir') }}">
+      <button type="submit" class="enlace">Cerrar sesión</button>
+    </form>
+  </div>
+</header>

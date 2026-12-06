@@ -1,0 +1,1 @@
+CREATE DATABASE tuluaeco_vector ENCODING 'UTF8';

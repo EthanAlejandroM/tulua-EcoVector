@@ -1,0 +1,68 @@
+:root {
+  --fondo: #F4F7F3;
+  --tinta: #12261F;
+  --suave: #4A5D55;
+  --verde: #1F7A5C;
+  --verde-oscuro: #14573F;
+  --verde-claro: #DDF1E8;
+  --borde: #9DB5A9;
+  --linea: #DCE5DF;
+  --error-fondo: #FBE3D9;
+  --error-texto: #8F2A08;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font-family: Inter, system-ui, sans-serif; line-height: 1.45; }
+h1, h2 { font-family: "Space Grotesk", sans-serif; margin: 0; }
+h1 { font-size: 28px; line-height: 1.15; }
+h2 { font-size: 20px; }
+a { color: var(--verde); }
+.suave { color: var(--suave); }
+
+.marca { display: flex; align-items: center; gap: 10px; }
+.logo { width: 36px; height: 36px; border-radius: 10px; background: var(--verde); display: inline-flex; align-items: center; justify-content: center; }
+.nombre-marca { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 18px; }
+
+/* Barra superior */
+.barra { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 24px; background: #fff; border-bottom: 1px solid var(--linea); }
+.barra-derecha { display: flex; align-items: center; gap: 14px; }
+.barra-derecha form { margin: 0; }
+.chip { font-size: 12px; font-weight: 600; color: var(--verde-oscuro); background: var(--verde-claro); border-radius: 10px; padding: 5px 10px; }
+.enlace { background: none; border: 0; color: var(--verde); font: inherit; font-weight: 600; cursor: pointer; padding: 8px 0; }
+
+.contenedor { max-width: 720px; margin: 0 auto; padding: 28px 24px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.tarjeta { width: 100%; background: #fff; border: 1px solid var(--linea); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+
+/* Login */
+.login { max-width: 420px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 16px; }
+.login h1 { font-size: 30px; }
+.login p { margin: 0; }
+
+.pestanas { display: flex; background: #E8EFE9; border-radius: 12px; padding: 4px; gap: 4px; margin-top: 8px; }
+.pestanas button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-weight: 500; color: var(--suave); cursor: pointer; }
+.pestanas button[aria-selected="true"] { background: #fff; color: var(--tinta); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+
+.formulario { display: flex; flex-direction: column; gap: 8px; }
+.formulario[hidden] { display: none; }
+.formulario label { font-size: 13px; font-weight: 600; }
+.formulario input[type="text"], .formulario input[type="email"], .formulario input[type="password"] {
+  height: 48px; border: 1px solid var(--borde); border-radius: 12px; padding: 0 14px; font: inherit; background: #fff; color: var(--tinta);
+}
+.formulario input:focus-visible, .boton:focus-visible, .pestanas button:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+
+.roles { border: 0; padding: 0; margin: 4px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.roles legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.rol { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 12px 14px; cursor: pointer; }
+.rol input { margin-top: 4px; accent-color: var(--verde); }
+.rol span { display: flex; flex-direction: column; font-weight: 400; }
+.rol small { color: var(--suave); font-size: 13px; }
+
+.boton { display: flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--verde); color: #fff; font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.boton:hover { background: var(--verde-oscuro); }
+.boton.secundario { background: #fff; color: var(--verde-oscuro); border: 1px solid var(--verde); }
+.boton[disabled] { opacity: .6; cursor: progress; }
+
+.mensaje { margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--error-fondo); color: var(--error-texto); }
+.mensaje.ok { background: var(--verde-claro); color: var(--verde-oscuro); }
+.mensaje.info { background: #EEF3EF; color: var(--tinta); }
+.mensaje[hidden], .boton[hidden] { display: none; }
