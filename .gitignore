@@ -1,0 +1,7 @@
+.env
+firebase-credentials.json
+uploads/
+venv/
+.venv/
+__pycache__/
+*.pyc
