@@ -9,7 +9,7 @@ Flujo:
 """
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 import firebase_admin
@@ -23,6 +23,7 @@ load_dotenv()
 
 import fotos  # noqa: E402
 import ia  # noqa: E402  (lee OLLAMA_* del .env, por eso va después de load_dotenv)
+import sincronizacion  # noqa: E402  (espejo Postgres -> Firestore)
 from db import conexion  # noqa: E402  (después de cargar el .env)
 
 app = Flask(__name__)
@@ -71,19 +72,6 @@ def error(mensaje, codigo_http, codigo=None):
     return jsonify(ok=False, mensaje=mensaje, codigo=codigo), codigo_http
 
 
-def dominio_autorizado(cur, correo):
-    """True si el dominio del correo (o su dominio padre) está autorizado."""
-    dominio = correo.rsplit("@", 1)[1].lower()
-    cur.execute(
-        """
-        SELECT 1 FROM dominios_autorizados
-        WHERE activo AND (%s = dominio OR %s LIKE '%%.' || dominio)
-        """,
-        (dominio, dominio),
-    )
-    return cur.fetchone() is not None
-
-
 def login_requerido(f):
     @wraps(f)
     def envoltura(*args, **kwargs):
@@ -121,10 +109,35 @@ def hace(momento):
             return f"hace {n} {unidad}"
 
 
+TZ_CO = timezone(timedelta(hours=-5))  # Colombia no tiene horario de verano
+MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+
+def hora(momento):
+    """'7:02 p. m.' (hoy) o '5 dic, 7:02 p. m.' (otro día), en hora de Colombia."""
+    m = momento.astimezone(TZ_CO)
+    reloj = f"{m.hour % 12 or 12}:{m.minute:02d} {'a. m.' if m.hour < 12 else 'p. m.'}"
+    if m.date() == datetime.now(TZ_CO).date():
+        return reloj
+    return f"{m.day} {MESES[m.month - 1]}, {reloj}"
+
+
+def titulo(texto, largo=70):
+    """Título corto a partir de la descripción: primera frase o los primeros caracteres."""
+    t = " ".join((texto or "").split())
+    corte = t.find(". ")
+    if 0 < corte <= largo:
+        return t[:corte]
+    return t if len(t) <= largo else t[: largo - 1].rstrip() + "…"
+
+
 app.jinja_env.filters["hace"] = hace
+app.jinja_env.filters["hora"] = hora
+app.jinja_env.filters["titulo"] = titulo
+app.jinja_env.filters["cod"] = lambda n: f"#{int(n):04d}"
 ESTADOS = {"pendiente": "Pendiente", "en_atencion": "En atención", "resuelto": "Resuelto"}
 NIVELES = {"bajo": "Bajo", "medio": "Medio", "alto": "Alto"}
-app.jinja_env.globals.update(ESTADOS=ESTADOS, NIVELES=NIVELES)
+app.jinja_env.globals.update(ESTADOS=ESTADOS, NIVELES=NIVELES, FIREBASE_CONFIG=FIREBASE_CONFIG)
 
 
 # ------------------------------------------------------------------- páginas
@@ -135,12 +148,57 @@ def inicio():
     return render_template("login.html", firebase_config=FIREBASE_CONFIG)
 
 
+def panel_control():
+    """Inicio de Control de riesgo: indicadores, mapa, cola de trabajo y barrios."""
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT
+                  count(*) FILTER (WHERE creado_en > now() - interval '7 days')            AS total_7d,
+                  count(*) FILTER (WHERE nivel_riesgo = 'alto' AND estado <> 'resuelto')   AS alto_abiertos,
+                  count(*) FILTER (WHERE estado = 'pendiente')                             AS pendientes,
+                  count(*) FILTER (WHERE estado = 'en_atencion')                           AS en_atencion,
+                  count(*) FILTER (WHERE estado = 'resuelto'
+                                   AND cerrado_en > now() - interval '7 days')             AS resueltos_7d
+                FROM reportes
+                """
+            )
+            kpis = cur.fetchone()
+            # Cola de trabajo: lo abierto, primero lo más grave y lo más reciente
+            cur.execute(
+                """
+                SELECT r.id, r.descripcion, r.estado, r.nivel_riesgo, r.ia_estado,
+                       r.creado_en, b.nombre AS barrio
+                FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
+                WHERE r.estado <> 'resuelto'
+                ORDER BY CASE r.nivel_riesgo WHEN 'alto' THEN 1 WHEN 'medio' THEN 2
+                                             WHEN 'bajo' THEN 3 ELSE 4 END,
+                         r.creado_en DESC
+                LIMIT 8
+                """
+            )
+            por_gestionar = cur.fetchall()
+            cur.execute(
+                """
+                SELECT COALESCE(b.nombre, 'Sin barrio asignado') AS barrio, count(*) AS n
+                FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
+                WHERE r.estado <> 'resuelto'
+                GROUP BY 1 ORDER BY n DESC, 1 LIMIT 5
+                """
+            )
+            barrios = cur.fetchall()
+    return render_template(
+        "control_panel.html", kpis=kpis, por_gestionar=por_gestionar,
+        barrios=barrios, tulua=TULUA,
+    )
+
+
 @app.get("/mapa")
 @login_requerido
 def mapa():
-    if session.get("rol") != "ciudadano":
-        # Control de riesgo: su navegación se construye aparte
-        return render_template("mapa.html")
+    if session.get("rol") == "control_riesgo":
+        return panel_control()
 
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
@@ -167,8 +225,10 @@ def reportar():
 
 
 @app.get("/reportes/<int:reporte_id>")
-@rol_requerido("ciudadano")
+@login_requerido
 def detalle_reporte(reporte_id):
+    if session.get("rol") == "control_riesgo":
+        return detalle_control(reporte_id)
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
@@ -176,6 +236,7 @@ def detalle_reporte(reporte_id):
                 SELECT r.id, r.descripcion, r.estado, r.nivel_riesgo, r.puntaje_riesgo,
                        r.analisis_ia, r.indicadores, r.ia_estado, r.creado_en, r.cerrado_en,
                        r.nota_cierre, r.foto_url IS NOT NULL AS tiene_foto,
+                       r.foto_cierre IS NOT NULL AS tiene_foto_cierre,
                        b.nombre AS barrio
                 FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
                 WHERE r.id = %s AND r.usuario_id = %s
@@ -205,14 +266,229 @@ def foto_reporte(reporte_id):
     return resp
 
 
+@app.get("/foto-cierre/<int:reporte_id>")
+@login_requerido
+def foto_cierre(reporte_id):
+    """Foto del lugar ya resuelto: la ve el autor del reporte y Control de riesgo."""
+    with conexion() as con:
+        with con.cursor() as cur:
+            cur.execute("SELECT usuario_id, foto_cierre FROM reportes WHERE id = %s", (reporte_id,))
+            fila = cur.fetchone()
+    if not fila or not fila[1]:
+        abort(404)
+    if session["rol"] != "control_riesgo" and fila[0] != session["usuario_id"]:
+        abort(404)
+    resp = send_from_directory(UPLOAD_DIR, fila[1], mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+# ------------------------------------------------- Control de riesgo: reportes
 @app.get("/panel")
 @rol_requerido("control_riesgo")
 def panel():
+    return redirect(url_for("mapa"))  # el panel ahora es la página de inicio
+
+
+@app.get("/reportes")
+@rol_requerido("control_riesgo")
+def lista_reportes():
+    estado = request.args.get("estado", "todos")
+    nivel = request.args.get("nivel", "todos")
+    estado = estado if estado in ESTADOS else "todos"   # lista blanca: nada raro llega al SQL
+    nivel = nivel if nivel in NIVELES else "todos"
+
+    filtros, params = [], []
+    if estado != "todos":
+        filtros.append("r.estado = %s")
+        params.append(estado)
+    if nivel != "todos":
+        filtros.append("r.nivel_riesgo = %s")
+        params.append(nivel)
+    donde = ("WHERE " + " AND ".join(filtros)) if filtros else ""
+
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                f"""
+                SELECT r.id, r.descripcion, r.estado, r.nivel_riesgo, r.ia_estado,
+                       r.creado_en, b.nombre AS barrio, count(*) OVER() AS total
+                FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
+                {donde}
+                ORDER BY r.creado_en DESC LIMIT 100
+                """,
+                params,
+            )
+            reportes = cur.fetchall()
+    total = reportes[0]["total"] if reportes else 0
     return render_template(
-        "mensaje.html",
-        titulo="Gestión de reportes",
-        texto="Este módulo se construye en el siguiente avance.",
+        "control_reportes.html", reportes=reportes, total=total, estado=estado, nivel=nivel
     )
+
+
+def detalle_control(reporte_id):
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT r.id, r.descripcion, r.estado, r.nivel_riesgo, r.puntaje_riesgo,
+                       r.analisis_ia, r.indicadores, r.ia_estado, r.modelo_ia, r.analizado_en,
+                       r.creado_en, r.cerrado_en, r.nota_cierre,
+                       r.foto_url IS NOT NULL AS tiene_foto,
+                       r.foto_cierre IS NOT NULL AS tiene_foto_cierre,
+                       b.nombre AS barrio, ST_Y(r.geom) AS lat, ST_X(r.geom) AS lng
+                FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
+                WHERE r.id = %s
+                """,
+                (reporte_id,),
+            )
+            r = cur.fetchone()
+            if not r:
+                abort(404)
+            cur.execute(
+                """
+                SELECT h.estado_nuevo, h.nota, h.creado_en, u.nombre
+                FROM reporte_historial h JOIN usuarios u ON u.id = h.usuario_id
+                WHERE h.reporte_id = %s ORDER BY h.creado_en, h.id
+                """,
+                (reporte_id,),
+            )
+            cambios = cur.fetchall()
+
+    # Línea de tiempo: lo que pasó solo + lo que hizo Control de riesgo
+    eventos = [{"tipo": "sistema", "texto": "Reporte enviado por el ciudadano",
+                "detalle": None, "momento": r["creado_en"]}]
+    if r["ia_estado"] == "ok" and r["analizado_en"]:
+        eventos.append({"tipo": "sistema",
+                        "texto": f"La IA lo clasificó como riesgo {r['nivel_riesgo']}",
+                        "detalle": None, "momento": r["analizado_en"]})
+    for c in cambios:
+        eventos.append({"tipo": "control",
+                        "texto": f"Control de riesgo lo pasó a «{ESTADOS[c['estado_nuevo']]}»",
+                        "detalle": " · ".join(x for x in (c["nombre"], c["nota"]) if x),
+                        "momento": c["creado_en"]})
+    eventos.sort(key=lambda e: e["momento"])
+    return render_template("control_reporte.html", r=r, eventos=eventos)
+
+
+@app.post("/api/reportes/<int:reporte_id>/estado")
+@rol_requerido("control_riesgo")
+def api_cambiar_estado(reporte_id):
+    estado = request.form.get("estado", "")
+    nota = (request.form.get("nota") or "").strip()[:500]
+    archivo = request.files.get("foto_cierre")
+    hay_foto = bool(archivo and archivo.filename)
+
+    if estado not in ESTADOS:
+        return error("Estado no válido.", 400)
+    if hay_foto and estado != "resuelto":
+        return error("La foto del lugar solo se adjunta al marcar el reporte como resuelto.", 400)
+
+    nueva_foto = None
+    if hay_foto:
+        try:
+            nueva_foto = fotos.guardar_foto(archivo.stream, UPLOAD_DIR)
+        except fotos.FotoInvalida as e:
+            return error(str(e), 400)
+
+    reemplazadas = []   # fotos de cierre que dejan de usarse (se borran solo si se confirma)
+    confirmado = False
+    try:
+        with conexion() as con:
+            with con.cursor() as cur:
+                cur.execute(
+                    "SELECT estado, foto_cierre FROM reportes WHERE id = %s FOR UPDATE",
+                    (reporte_id,),
+                )
+                fila = cur.fetchone()
+                if not fila:
+                    return error("El reporte no existe.", 404)
+                anterior, foto_vieja = fila
+
+                if anterior == estado and not nota and not nueva_foto:
+                    return error("No hay cambios: elige otro estado o escribe una nota.", 400)
+
+                if estado == "resuelto":
+                    cur.execute(
+                        """
+                        UPDATE reportes SET estado = 'resuelto',
+                               cerrado_en  = COALESCE(cerrado_en, now()),
+                               cerrado_por = COALESCE(cerrado_por, %s),
+                               nota_cierre = COALESCE(NULLIF(%s, ''), nota_cierre),
+                               foto_cierre = COALESCE(%s, foto_cierre)
+                        WHERE id = %s
+                        """,
+                        (session["usuario_id"], nota, nueva_foto, reporte_id),
+                    )
+                    if nueva_foto and foto_vieja:
+                        reemplazadas.append(foto_vieja)
+                else:  # pendiente / en atención: se reabre y se limpia el cierre
+                    cur.execute(
+                        """
+                        UPDATE reportes SET estado = %s, cerrado_en = NULL, cerrado_por = NULL,
+                               nota_cierre = NULL, foto_cierre = NULL
+                        WHERE id = %s
+                        """,
+                        (estado, reporte_id),
+                    )
+                    if foto_vieja:
+                        reemplazadas.append(foto_vieja)
+
+                cur.execute(
+                    """
+                    INSERT INTO reporte_historial (reporte_id, estado_anterior, estado_nuevo, nota, usuario_id)
+                    VALUES (%s, %s, %s, %s, %s)
+                    """,
+                    (reporte_id, anterior, estado, nota or None, session["usuario_id"]),
+                )
+        confirmado = True  # el commit ya se hizo al salir del "with"
+    finally:
+        # Confirmado: sobra la foto reemplazada. Si no (error o sin cambios): sobra la foto nueva.
+        sobrantes = reemplazadas if confirmado else ([nueva_foto] if nueva_foto else [])
+        for nombre in sobrantes:
+            try:
+                os.remove(os.path.join(UPLOAD_DIR, nombre))
+            except OSError:
+                pass
+    sincronizacion.sincronizar_reporte(reporte_id)  # Postgres ya confirmó; Firestore es el espejo
+    return jsonify(ok=True, estado=estado)
+
+
+
+@app.get("/api/firebase-token")
+@login_requerido
+def api_firebase_token():
+    """Token para que el navegador acceda a Firestore."""
+
+    uid = session["uid"]
+    rol = session["rol"]
+
+    # Solo control de riesgo necesita tener el correo verificado
+    if rol == "control_riesgo":
+        try:
+            usuario_fb = auth.get_user(uid)
+        except Exception:
+            return error("No se pudo validar tu cuenta de Firebase.", 401)
+
+        if not usuario_fb.email_verified:
+            return error(
+                "Debes verificar tu correo antes de acceder.",
+                403,
+                "correo_no_verificado",
+            )
+
+    # El rol proviene de la sesión creada desde PostgreSQL
+    token = auth.create_custom_token(uid, {"rol": rol})
+
+    resp = jsonify(
+        ok=True,
+        rol=rol,
+        token=token.decode() if isinstance(token, bytes) else token,
+    )
+    resp.headers["Cache-Control"] = "no-store"
+
+    return resp
+
 
 
 @app.post("/salir")
@@ -231,6 +507,7 @@ def prohibido(_):
         ),
         403,
     )
+
 
 
 # ----------------------------------------------------------------------- API
@@ -253,30 +530,26 @@ def api_registro():
 
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
-            # 1) El control de dominio se valida ANTES de crear la cuenta
-            if rol == "control_riesgo" and not dominio_autorizado(cur, correo):
-                return error(
-                    "Este correo no está autorizado para registrarse como "
-                    "Control de riesgo. Usa tu correo institucional.",
-                    403,
-                    "dominio_no_autorizado",
-                )
 
+            # 1) Comprobar si el correo ya está registrado
             cur.execute("SELECT 1 FROM usuarios WHERE correo = %s", (correo,))
             if cur.fetchone():
                 return error("Ya existe una cuenta con ese correo.", 409)
 
-            # 2) Se crea la cuenta en Firebase
+            # 2) Crear la cuenta en Firebase
             try:
                 usuario_fb = auth.create_user(
-                    email=correo, password=clave, display_name=nombre
+                    email=correo,
+                    password=clave,
+                    display_name=nombre
                 )
             except auth.EmailAlreadyExistsError:
                 return error("Ya existe una cuenta con ese correo.", 409)
             except ValueError as e:
                 return error(f"Datos inválidos: {e}", 400)
 
-            # 3) Se guarda el perfil; si falla, se deshace lo de Firebase
+            # 3) Guardar el perfil en PostgreSQL
+            # Si falla, eliminar la cuenta creada en Firebase
             try:
                 cur.execute(
                     """
@@ -290,8 +563,14 @@ def api_registro():
                 auth.delete_user(usuario_fb.uid)
                 raise
 
-    requiere_verificacion = rol == "control_riesgo" or EXIGIR_VERIFICACION_A_TODOS
-    return jsonify(ok=True, requiere_verificacion=requiere_verificacion)
+    # 4) Solo control de riesgo requiere verificar el correo
+    requiere_verificacion = rol == "control_riesgo"
+
+    return jsonify(
+        ok=True,
+        requiere_verificacion=requiere_verificacion
+    )
+
 
 
 @app.post("/api/sesion")
@@ -309,30 +588,25 @@ def api_sesion():
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                "SELECT id, nombre, correo, rol, activo FROM usuarios WHERE firebase_uid = %s",
+                """
+                SELECT id, nombre, correo, rol, activo
+                FROM usuarios
+                WHERE firebase_uid = %s
+                """,
                 (decodificado["uid"],),
             )
             usuario = cur.fetchone()
 
             if not usuario:
                 return error("Tu cuenta no tiene perfil. Regístrate primero.", 404)
+
             if not usuario["activo"]:
                 return error("Tu cuenta está desactivada.", 403)
 
             es_control = usuario["rol"] == "control_riesgo"
 
-            # El dominio se revisa también al ingresar (por si se retiró)
-            if es_control and not dominio_autorizado(cur, usuario["correo"]):
-                return error(
-                    "Tu correo ya no está autorizado como Control de riesgo.",
-                    403,
-                    "dominio_no_autorizado",
-                )
-
-    # Sin verificar el correo, cualquiera podría escribir un correo ajeno
-    if (es_control or EXIGIR_VERIFICACION_A_TODOS) and not decodificado.get(
-        "email_verified"
-    ):
+    # Solo control de riesgo debe verificar su correo
+    if es_control and not decodificado.get("email_verified", False):
         return error(
             "Debes verificar tu correo antes de ingresar. "
             "Revisa tu bandeja de entrada (y la carpeta de spam).",
@@ -340,6 +614,7 @@ def api_sesion():
             "correo_no_verificado",
         )
 
+    # Crear sesión de Flask
     session.clear()
     session.update(
         usuario_id=usuario["id"],
@@ -347,6 +622,7 @@ def api_sesion():
         nombre=usuario["nombre"],
         rol=usuario["rol"],
     )
+
     return jsonify(ok=True, destino=url_for("mapa"))
 
 
@@ -412,6 +688,9 @@ def api_crear_reporte():
         os.remove(os.path.join(UPLOAD_DIR, nombre_foto))  # no dejar fotos huérfanas
         raise
 
+    # Primero el espejo (nace como "Analizando…") y después la IA: así la copia vieja
+    # nunca pisa a la clasificación que termine el worker.
+    sincronizacion.sincronizar_reporte(reporte_id)
     ia.encolar(reporte_id, UPLOAD_DIR)  # análisis en segundo plano
     return jsonify(ok=True, destino=url_for("detalle_reporte", reporte_id=reporte_id))
 
@@ -434,25 +713,32 @@ def api_estado_reporte(reporte_id):
 @app.get("/api/mapa")
 @login_requerido
 def api_mapa():
-    """Puntos para el mapa. Sin descripción, foto ni autor: solo lo necesario.
+    """Puntos para el mapa.
 
-    Se muestran los reportes ya clasificados; los propios también mientras la IA
-    los analiza.
+    Ciudadano: reportes ya clasificados (y los suyos aunque la IA aún los analice), sin
+    descripción, foto ni autor. Control de riesgo: todos, con un título corto.
     """
+    es_control = session["rol"] == "control_riesgo"
+    donde = "" if es_control else "WHERE r.nivel_riesgo IS NOT NULL OR r.usuario_id = %s"
+    params = (session["usuario_id"],) if es_control else (session["usuario_id"],) * 2
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                """
+                f"""
                 SELECT r.id, ST_Y(r.geom) AS lat, ST_X(r.geom) AS lng,
                        r.nivel_riesgo AS nivel, r.estado, b.nombre AS barrio,
-                       (r.usuario_id = %s) AS mio
+                       (r.usuario_id = %s) AS mio, r.descripcion
                 FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
-                WHERE r.nivel_riesgo IS NOT NULL OR r.usuario_id = %s
+                {donde}
                 ORDER BY r.creado_en DESC LIMIT 500
                 """,
-                (session["usuario_id"], session["usuario_id"]),
+                params,
             )
             puntos = cur.fetchall()
+    for p in puntos:
+        descripcion = p.pop("descripcion")
+        if es_control:
+            p["titulo"] = titulo(descripcion)
     return jsonify(ok=True, puntos=puntos)
 
 
@@ -489,6 +775,17 @@ def reanalizar():
     print(f"{len(ids)} reportes en cola…")
     ia._cola.join()
     print("Listo.")
+
+
+@app.cli.command("sincronizar")
+def sincronizar():
+    """Vuelve a copiar TODOS los reportes de Postgres a Firestore (y borra los que sobran).
+
+    Úsalo si Firestore estuvo caído, si lo creaste después, o si algo quedó desfasado.
+    Uso:  flask --app app sincronizar
+    """
+    copiados, eliminados = sincronizacion.sincronizar_todo()
+    print(f"Listo: {copiados} reportes copiados, {eliminados} eliminados de Firestore.")
 
 
 if __name__ == "__main__":

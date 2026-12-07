@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes{% endblock %}
+
+{% block contenido %}
+{% set nav = 'reportes' %}
+{% include "_barra.html" %}
+<main class="panel">
+  <header class="encabezado" data-vivo="resumen">
+    <h1>Reportes</h1>
+    <p class="suave">
+      {% if total > 100 %}Mostrando los 100 más recientes de {{ total }}.{% else %}{{ total }} reporte{{ '' if total == 1 else 's' }}.{% endif %}
+    </p>
+  </header>
+
+  <form class="filtros-lista" method="get" action="{{ url_for('lista_reportes') }}">
+    <div class="grupo-filtro" role="group" aria-label="Estado">
+      <span class="suave">Estado</span>
+      {% for clave, nombre in [('todos', 'Todos')] + ESTADOS.items()|list %}
+      <a class="pastilla {{ 'activa' if estado == clave }}" href="{{ url_for('lista_reportes', estado=clave, nivel=nivel) }}"
+         {% if estado == clave %}aria-current="true"{% endif %}>{{ nombre }}</a>
+      {% endfor %}
+    </div>
+    <div class="grupo-filtro" role="group" aria-label="Nivel de riesgo">
+      <span class="suave">Riesgo</span>
+      {% for clave, nombre in [('todos', 'Todos')] + NIVELES.items()|list %}
+      <a class="pastilla {{ 'activa' if nivel == clave }}" href="{{ url_for('lista_reportes', estado=estado, nivel=clave) }}"
+         {% if nivel == clave %}aria-current="true"{% endif %}>{{ nombre }}</a>
+      {% endfor %}
+    </div>
+  </form>
+
+  <div data-vivo="lista">
+  {% if reportes %}
+  <ul class="lista-reportes plana tarjeta-lista">
+    {% for r in reportes %}
+    <li>
+      <a class="fila-reporte" href="{{ url_for('detalle_reporte', reporte_id=r.id) }}">
+        <img class="miniatura" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="" loading="lazy" width="48" height="48">
+        <span class="fila-texto">
+          <strong>{{ r.id|cod }} · {{ r.descripcion|titulo }}</strong>
+          <small class="suave">{{ r.barrio or 'Tuluá' }} · {{ r.creado_en|hace }}</small>
+        </span>
+        <span class="fila-estado">
+          {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">{{ NIVELES[r.nivel_riesgo] }}</span>
+          {% elif r.ia_estado == 'pendiente' %}<span class="etiqueta neutro">Analizando…</span>
+          {% else %}<span class="etiqueta neutro">Sin clasificar</span>{% endif %}
+          <small class="estado-{{ r.estado }}">{{ ESTADOS[r.estado] }}</small>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="vacio"><p><strong>No hay reportes con esos filtros.</strong></p></div>
+  {% endif %}
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% include "_vivo.html" %}
+{% endblock %}

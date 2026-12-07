@@ -1,0 +1,21 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Espejo de los reportes (lo escribe SOLO Flask con la cuenta de servicio, que ignora estas reglas).
+    match /reportes/{id} {
+      // Control de riesgo lee todos; un ciudadano, únicamente los suyos.
+      // El claim `rol` lo pone Flask al emitir el token (sale de Postgres, no del navegador).
+      allow read: if request.auth != null
+                  && (request.auth.token.rol == 'control_riesgo'
+                      || resource.data.uid == request.auth.uid);
+      // Nadie escribe desde el navegador.
+      allow write: if false;
+    }
+
+    // Todo lo demás, cerrado.
+    match /{documento=**} {
+      allow read, write: if false;
+    }
+  }
+}
