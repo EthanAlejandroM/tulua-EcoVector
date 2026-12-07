@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block titulo %}Reportar un criadero{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block contenido %}
+{% include "_barra.html" %}
+<main class="app">
+  <a class="volver" href="{{ url_for('mapa') }}">← Volver al mapa</a>
+
+  <header class="encabezado">
+    <h1>Reportar un posible criadero</h1>
+    <p class="suave">Agua estancada, llantas o tanques destapados: tu reporte ayuda a prevenir dengue, zika y chikungunya.</p>
+  </header>
+
+  <form id="form-reporte" class="formulario reporte" novalidate
+        data-lat="{{ tulua.centro[0] }}" data-lng="{{ tulua.centro[1] }}"
+        data-lat-min="{{ tulua.lat_min }}" data-lat-max="{{ tulua.lat_max }}"
+        data-lng-min="{{ tulua.lng_min }}" data-lng-max="{{ tulua.lng_max }}"
+        data-barrio-url="{{ url_for('api_barrio') }}" data-enviar-url="{{ url_for('api_crear_reporte') }}">
+
+    <!-- 1. Foto -->
+    <div class="paso">
+      <span class="paso-titulo" id="t-foto">1. Foto del lugar</span>
+      <label class="foto-caja" for="foto" aria-describedby="t-foto">
+        <img id="foto-vista" alt="Vista previa de la foto" hidden>
+        <span id="foto-vacia" class="foto-vacia">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          Toca para tomar o elegir una foto
+        </span>
+        <span id="foto-nombre" class="foto-pie" hidden>
+          <span id="foto-archivo"></span><b>Cambiar foto</b>
+        </span>
+      </label>
+      <input id="foto" name="foto" type="file" accept="image/*" class="solo-lectores">
+    </div>
+
+    <!-- 2. Descripción -->
+    <div class="paso">
+      <label class="paso-titulo" for="descripcion">2. Describe lo que ves</label>
+      <textarea id="descripcion" name="descripcion" rows="4" maxlength="1000" required
+        placeholder="Ej: Tanque destapado en el patio de una casa abandonada. El agua lleva semanas estancada y se ven larvas."></textarea>
+      <small class="suave contador"><span id="contador">0</span>/1000 · mínimo 10 caracteres</small>
+    </div>
+
+    <!-- 3. Ubicación -->
+    <div class="paso">
+      <span class="paso-titulo">3. Ubicación</span>
+      <div id="mapa-ubicacion" class="mapa chico" role="application"
+           aria-label="Mapa para marcar la ubicación del reporte. Arrastra el marcador o toca el mapa."></div>
+      <div class="ubicacion-pie">
+        <span id="ubicacion-texto" class="suave">Buscando tu ubicación…</span>
+        <button type="button" id="ajustar" class="enlace">Ajustar</button>
+      </div>
+    </div>
+
+    <p id="msg-reporte" class="mensaje" role="alert" hidden></p>
+    <button type="submit" class="boton" id="enviar">Enviar reporte</button>
+    <p class="suave nota">Tu reporte será analizado con IA y enviado a los equipos de control vectorial.</p>
+  </form>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/reportar.js') }}"></script>
+{% endblock %}

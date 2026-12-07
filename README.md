@@ -1,7 +1,7 @@
-# TuluaEco-Vector · Avance 1: registro, login y roles
+# TuluaEco-Vector · Avance 2: navegación del ciudadano + análisis con Ollama
 
 Python (Flask) + Firebase Authentication + PostgreSQL/PostGIS.
-Ollama se usa en el siguiente avance (clasificación de reportes).
+Ollama (modelo con visión) analiza la foto de cada reporte y lo clasifica en riesgo bajo, medio o alto.
 
 ## Cómo funciona el login
 
@@ -27,6 +27,10 @@ UPDATE dominios_autorizados SET dominio = 'tudominio.edu.co' WHERE id = 1;
 > Si `CREATE EXTENSION postgis` falla, PostGIS no está instalado. En Windows se instala con
 > **Application Stack Builder** (viene con PostgreSQL) > Spatial Extensions > PostGIS.
 
+### Avance 2: ejecuta también `sql/03_reportes_ia.sql`
+
+Agrega a `reportes` las columnas del análisis de IA. Se puede ejecutar más de una vez sin problema.
+
 ## 2. Firebase
 
 1. En https://console.firebase.google.com crea un proyecto.
@@ -49,17 +53,51 @@ python app.py
 
 Abre http://localhost:5000
 
+## 4. Ollama (clasificación de reportes)
+
+1. Instala Ollama desde https://ollama.com y descarga un modelo con visión:
+
+```bash
+ollama pull gemma3:4b        # ligero (~3 GB), buen español. Alternativas: qwen2.5vl:7b, llama3.2-vision
+```
+
+2. Verifica que responde: `ollama list` y http://localhost:11434 debe decir "Ollama is running".
+3. Variables en `.env`: `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT` (ver `.env.example`).
+
+**Cómo clasifica (`ia.py`):** el modelo solo describe lo que ve (agua estancada, tipo de recipiente,
+destapado, larvas, agua turbia, cantidad) en un JSON de campos fijos. El **puntaje 0-100 y el nivel se
+calculan en código** con reglas explicables (`calcular_riesgo`): `>= 65` alto, `>= 35` medio, resto bajo;
+larvas + agua estancada siempre es alto. Los umbrales y pesos deben validarse con Control de riesgo.
+
+El análisis corre en segundo plano (un reporte a la vez). Si Ollama está apagado, el reporte **no se pierde**:
+queda con `ia_estado = 'error'`. Para reintentar: `flask --app app reanalizar`.
+
+Las fotos se guardan en `uploads/` (fuera de Git, fuera de `/static`), se re-codifican a JPEG de máx. 1280 px
+**sin metadatos EXIF** (traen el GPS exacto) y solo las ve su autor y Control de riesgo.
+
+### Si No puedes instalar Ollama
+
+Realiza lo siguiente:
+
+1. **Modo simulado** (para desarrollar la interfaz): en tu `.env` pon `IA_MODO=simulado`.
+   Los reportes se clasifican por palabras de la descripción (no mira la foto) y quedan marcados `[SIMULADO]`.
+
+Cada integrante usa su propio `.env`, que **no se sube a GitHub** (por eso existe `.env.example`).
+
 ## Estructura
 
 ```
 app.py            rutas, registro, sesión y control de roles
 db.py             conexión a PostgreSQL
 sql/              01 crear la base · 02 tablas, reglas (triggers) y datos iniciales
-templates/        páginas HTML (login, mapa, mensajes)
-static/           estilos y auth.js (Firebase en el navegador)
+ia.py             Ollama: prompt, esquema JSON, cálculo de riesgo, cola en segundo plano
+fotos.py          validación y guardado seguro de fotos
+templates/        login, ciudadano_inicio / _reportar / _reporte, mapa (control), mensajes
+static/           estilos, auth.js (Firebase), mapa.js, reportar.js, reporte.js
+uploads/          fotos de los reportes (se crea sola)
 ```
 
 ## Siguientes avances
 
-Formulario de reporte con foto y ubicación → clasificación con Ollama → mapa con PostGIS →
-cambio de estado (pendiente / en atención / resuelto) por Control de riesgo.
+Navegación de Control de riesgo (mapa con filtros, lista de reportes, detalle y cambio de estado
+pendiente / en atención / resuelto) y carga de los polígonos de barrios de Tuluá.

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block titulo %}Reporte #{{ r.id }}{% endblock %}
+
+{% block contenido %}
+{% include "_barra.html" %}
+<main class="app">
+  <a class="volver" href="{{ url_for('mapa') }}">← Volver al mapa</a>
+
+  <header class="encabezado">
+    <h1>Reporte #{{ r.id }}</h1>
+    <p class="suave">{{ r.barrio or 'Tuluá' }} · enviado {{ r.creado_en|hace }}</p>
+    <div class="etiquetas">
+      {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">Riesgo {{ NIVELES[r.nivel_riesgo]|lower }}</span>{% endif %}
+      <span class="etiqueta neutro">{{ ESTADOS[r.estado] }}</span>
+    </div>
+  </header>
+
+  {% if r.tiene_foto %}
+  <img class="foto-reporte" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="Foto que enviaste del lugar">
+  {% endif %}
+
+  <section class="tarjeta">
+    <h2>Tu descripción</h2>
+    <p>{{ r.descripcion }}</p>
+  </section>
+
+  <section class="tarjeta" id="analisis" data-pendiente="{{ 'si' if r.ia_estado == 'pendiente' else 'no' }}"
+           data-estado-url="{{ url_for('api_estado_reporte', reporte_id=r.id) }}">
+    <h2>Análisis de IA</h2>
+    {% if r.ia_estado == 'ok' %}
+      <div class="puntaje">
+        <span>Puntaje de riesgo</span>
+        <strong class="{{ r.nivel_riesgo }}">{{ r.puntaje_riesgo }} / 100</strong>
+      </div>
+      <div class="barra-puntaje" role="img" aria-label="Puntaje {{ r.puntaje_riesgo }} de 100">
+        <i class="{{ r.nivel_riesgo }}" style="width: {{ r.puntaje_riesgo }}%"></i>
+      </div>
+      <p>{{ r.analisis_ia }}</p>
+      {% if r.indicadores %}
+      <div class="etiquetas">
+        {% for i in r.indicadores %}<span class="etiqueta neutro">{{ i }}</span>{% endfor %}
+      </div>
+      {% endif %}
+      <small class="suave">Clasificado automáticamente con un modelo local (Ollama). El equipo de Control de riesgo lo revisa.</small>
+    {% elif r.ia_estado == 'pendiente' %}
+      <p class="analizando" role="status"><i class="spinner" aria-hidden="true"></i>Estamos analizando tu foto. Puede tardar un minuto.</p>
+    {% else %}
+      <p>No pudimos clasificar tu reporte automáticamente. No te preocupes: llegó al equipo de Control de riesgo y lo revisará.</p>
+    {% endif %}
+  </section>
+
+  {% if r.estado == 'resuelto' %}
+  <section class="tarjeta">
+    <h2>Resuelto</h2>
+    <p class="suave">Cerrado {{ r.cerrado_en|hace }}.</p>
+    {% if r.nota_cierre %}<p>{{ r.nota_cierre }}</p>{% endif %}
+  </section>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/reporte.js') }}"></script>
+{% endblock %}
