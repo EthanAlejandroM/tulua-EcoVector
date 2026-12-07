@@ -1,4 +1,4 @@
-# TuluaEco-Vector · Avance 2: navegación del ciudadano + análisis con Ollama
+# TuluaEco-Vector · Avance 4: sincronización con Firestore y pantallas en vivo
 
 Python (Flask) + Firebase Authentication + PostgreSQL/PostGIS.
 Ollama (modelo con visión) analiza la foto de cada reporte y lo clasifica en riesgo bajo, medio o alto.
@@ -18,16 +18,19 @@ La base se crea **una sola vez** con estos dos scripts (ya incluyen todas las ta
 
 1. En pgAdmin, abre un Query Tool sobre la base `postgres` y ejecuta `sql/01_crear_base_datos.sql`.
 2. Refresca, abre un Query Tool sobre la base `tuluaeco_vector` y ejecuta `sql/02_esquema.sql`.
-3. Cambia el dominio de ejemplo por el real:
 
-```sql
-UPDATE dominios_autorizados SET dominio = 'tudominio.edu.co' WHERE id = 1;
+
 ```
 
 > Si `CREATE EXTENSION postgis` falla, PostGIS no está instalado. En Windows se instala con
 > **Application Stack Builder** (viene con PostgreSQL) > Spatial Extensions > PostGIS.
 
-### Avance 2: ejecuta también `sql/03_reportes_ia.sql`
+### Avances 2 y 3: ejecuta también `sql/03_reportes_ia.sql` y `sql/04_gestion_reportes.sql`
+
+`04` agrega el historial de cambios de estado (`reporte_historial`) y la foto de cierre. **Sin él, los reportes
+fallan al cargar.** Se pueden ejecutar más de una vez sin problema.
+
+### (Avance 2) `sql/03_reportes_ia.sql`
 
 Agrega a `reportes` las columnas del análisis de IA. Se puede ejecutar más de una vez sin problema.
 
@@ -75,29 +78,75 @@ queda con `ia_estado = 'error'`. Para reintentar: `flask --app app reanalizar`.
 Las fotos se guardan en `uploads/` (fuera de Git, fuera de `/static`), se re-codifican a JPEG de máx. 1280 px
 **sin metadatos EXIF** (traen el GPS exacto) y solo las ve su autor y Control de riesgo.
 
-### Si No puedes instalar Ollama
+### ¿Tu equipo no puede instalar Ollama?
 
-Realiza lo siguiente:
+Realiza lo siguiente
 
 1. **Modo simulado** (para desarrollar la interfaz): en tu `.env` pon `IA_MODO=simulado`.
    Los reportes se clasifican por palabras de la descripción (no mira la foto) y quedan marcados `[SIMULADO]`.
 
+
 Cada integrante usa su propio `.env`, que **no se sube a GitHub** (por eso existe `.env.example`).
+
+## 5. Panel de Control de riesgo
+
+Entra con una cuenta de rol *Control de riesgo* (correo de un dominio autorizado y verificado).
+
+| Ruta | Qué muestra |
+|---|---|
+| `/mapa` | Indicadores (reportes 7 días, riesgo alto abierto, pendientes, en atención, resueltos 7 días), mapa con filtro por estado, cola "Reportes por gestionar" (lo más grave primero) y barrios con más reportes abiertos |
+| `/reportes` | Lista con filtros por estado y por nivel de riesgo |
+| `/reportes/<id>` | Foto, descripción, historial, análisis de IA, ubicación y **gestión del estado** (pendiente / en atención / resuelto, nota y foto del lugar resuelto) |
+
+Reglas: un reporte "resuelto" guarda quién y cuándo lo cerró (lo exige la base de datos). Al reabrirlo se limpia el cierre.
+Cada cambio queda en el historial. El ciudadano ve el nuevo estado, la nota y la foto de cierre en su reporte.
+El ranking de barrios necesita los polígonos de barrios cargados en la tabla `barrios`; mientras tanto se agrupa como "Sin barrio asignado".
+
+## 6. Sincronización en vivo (Postgres → Firestore)
+
+Postgres sigue siendo la fuente de verdad. Flask copia cada reporte a Firestore (`reportes/{id}`) y las
+pantallas escuchan esa colección: cuando algo cambia se actualizan **solas**, sin recargar y sin consultar cada 4 s.
+
+**Cuándo se copia** (siempre después de guardar en Postgres): al crear el reporte, cuando la IA lo clasifica
+(o falla) y cuando Control de riesgo cambia el estado.
+
+**Qué se copia:** `estado`, `nivel`, `puntaje`, `ia_estado`, `barrio`, `creado_en`, `analizado_en`, `cerrado_en`,
+`uid` del autor y `sincronizado_en`. **No** van la foto, la descripción, el nombre, el correo, las coordenadas ni las notas.
+
+**Si Firestore falla:** el reporte queda igual en Postgres (se registra el error en el log). Para volver a copiar todo
+(y borrar de Firestore lo que ya no exista):
+
+```bash
+flask --app app sincronizar
+```
+
+**Cómo se ve en pantalla:** Firestore solo avisa "este reporte cambió"; Flask vuelve a entregar la página y `vivo.js`
+reemplaza únicamente las zonas marcadas con `data-vivo` (el mapa se redibuja sin mover el zoom). En el detalle de
+Control de riesgo el formulario no se reemplaza (para no borrar lo que se esté escribiendo): si otra persona cambió el
+estado, aparece un aviso con el botón "Actualizar". Si Firestore no está disponible, las pantallas consultan cada 30 s.
+
+**Seguridad:** el navegador entra a Firestore con un token que emite Flask (`/api/firebase-token`) desde la sesión; el
+rol sale de Postgres. Las reglas (`firestore.rules`) dejan al ciudadano leer solo sus reportes, a Control de riesgo leer
+todos, y a nadie escribir desde el navegador.
+
+### Puesta en marcha (una sola vez)
+
+1. Firebase Console > **Firestore Database > Crear base de datos** (modo **prueba**, para este ejercicio).
+2. Pestaña **Reglas**: pega el contenido de `firestore.rules` y publica.
+3. Ya hay una cuenta de servicio (`firebase-credentials.json`); no necesitas variables nuevas en el `.env`.
+4. `pip install -r requirements.txt` y, con la base ya con reportes, ejecuta `flask --app app sincronizar` para copiar los existentes.
 
 ## Estructura
 
 ```
 app.py            rutas, registro, sesión y control de roles
 db.py             conexión a PostgreSQL
+sincronizacion.py espejo Postgres → Firestore (flask --app app sincronizar)
+firestore.rules   reglas de seguridad de Firestore (se pegan en la consola)
 sql/              01 crear la base · 02 tablas, reglas (triggers) y datos iniciales
 ia.py             Ollama: prompt, esquema JSON, cálculo de riesgo, cola en segundo plano
 fotos.py          validación y guardado seguro de fotos
-templates/        login, ciudadano_inicio / _reportar / _reporte, mapa (control), mensajes
-static/           estilos, auth.js (Firebase), mapa.js, reportar.js, reporte.js
+templates/        login, ciudadano_* (inicio, reportar, reporte), control_* (panel, reportes, reporte), mensajes
+static/           estilos, auth.js (Firebase), vivo.js (tiempo real), mapa/reportar.js (ciudadano), panel/gestion.js (control)
 uploads/          fotos de los reportes (se crea sola)
 ```
-
-## Siguientes avances
-
-Navegación de Control de riesgo (mapa con filtros, lista de reportes, detalle y cambio de estado
-pendiente / en atención / resuelto) y carga de los polígonos de barrios de Tuluá.

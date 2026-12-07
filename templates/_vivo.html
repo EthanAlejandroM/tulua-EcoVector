@@ -1,0 +1,11 @@
+{# Actualización en vivo. Antes de incluirlo: {% set vivo_reporte = r.id %} en las páginas de un solo reporte,
+   o {% set vivo_pasivo = true %} si la página solo necesita cerrar sesión bien (sin escuchar cambios). #}
+<script>
+  window.FIREBASE_CONFIG = {{ FIREBASE_CONFIG|tojson }};
+  window.VIVO = {
+    tokenUrl: {{ url_for('api_firebase_token')|tojson }},
+    reporteId: {{ (vivo_reporte or none)|tojson }},
+    pasivo: {{ (vivo_pasivo or false)|tojson }}
+  };
+</script>
+<script type="module" src="{{ url_for('static', filename='js/vivo.js') }}"></script>
