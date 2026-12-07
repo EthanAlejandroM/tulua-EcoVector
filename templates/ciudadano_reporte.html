@@ -3,7 +3,8 @@
 
 {% block contenido %}
 {% include "_barra.html" %}
-<main class="app">
+<main class="app app-media detalle{% if r.tiene_foto %} con-foto{% endif %}">
+  <div class="detalle-cabeza">
   <a class="volver" href="{{ url_for('mapa') }}">← Volver al mapa</a>
 
   <header class="encabezado">
@@ -14,11 +15,15 @@
       <span class="etiqueta neutro">{{ ESTADOS[r.estado] }}</span>
     </div>
   </header>
+  </div>
 
   {% if r.tiene_foto %}
+  <div class="detalle-media">
   <img class="foto-reporte" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="Foto que enviaste del lugar">
+  </div>
   {% endif %}
 
+  <div class="detalle-info">
   <section class="tarjeta">
     <h2>Tu descripción</h2>
     <p>{{ r.descripcion }}</p>
@@ -56,6 +61,7 @@
     {% if r.nota_cierre %}<p>{{ r.nota_cierre }}</p>{% endif %}
   </section>
   {% endif %}
+  </div>
 </main>
 {% endblock %}
 

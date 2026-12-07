@@ -2,6 +2,7 @@
 {% block titulo %}Ingreso{% endblock %}
 {% block contenido %}
 <main class="login">
+  <div class="login-intro">
   <div class="marca">
     <span class="logo" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
@@ -11,6 +12,14 @@
 
   <h1>Cuidemos Tuluá de los mosquitos</h1>
   <p class="suave">Reporta posibles criaderos y consulta el mapa de riesgo de tu ciudad.</p>
+  <ul class="login-puntos solo-escritorio">
+    <li>Toma una foto del posible criadero y márcalo en el mapa.</li>
+    <li>La IA clasifica el riesgo como bajo, medio o alto.</li>
+    <li>Los equipos de control vectorial lo atienden.</li>
+  </ul>
+  </div>
+
+  <div class="login-panel">
 
   <div class="pestanas" role="tablist">
     <button type="button" role="tab" id="tab-ingresar" aria-selected="true" aria-controls="form-ingresar">Ingresar</button>
@@ -61,6 +70,7 @@
     <p id="msg-registro" class="mensaje" role="alert" hidden></p>
     <button type="submit" class="boton">Crear cuenta</button>
   </form>
+  </div>
 </main>
 
 <script>window.FIREBASE_CONFIG = {{ firebase_config|tojson }};</script>
