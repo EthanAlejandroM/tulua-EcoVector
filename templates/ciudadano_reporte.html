@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block titulo %}Reporte #{{ r.id }}{% endblock %}
+{% block titulo %}Reporte {{ r.id|cod }}{% endblock %}
 
 {% block contenido %}
 {% include "_barra.html" %}
@@ -7,8 +7,8 @@
   <div class="detalle-cabeza">
   <a class="volver" href="{{ url_for('mapa') }}">← Volver al mapa</a>
 
-  <header class="encabezado">
-    <h1>Reporte #{{ r.id }}</h1>
+  <header class="encabezado" data-vivo="cabecera">
+    <h1>Reporte {{ r.id|cod }}</h1>
     <p class="suave">{{ r.barrio or 'Tuluá' }} · enviado {{ r.creado_en|hace }}</p>
     <div class="etiquetas">
       {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">Riesgo {{ NIVELES[r.nivel_riesgo]|lower }}</span>{% endif %}
@@ -29,8 +29,7 @@
     <p>{{ r.descripcion }}</p>
   </section>
 
-  <section class="tarjeta" id="analisis" data-pendiente="{{ 'si' if r.ia_estado == 'pendiente' else 'no' }}"
-           data-estado-url="{{ url_for('api_estado_reporte', reporte_id=r.id) }}">
+  <section class="tarjeta" id="analisis" data-vivo="analisis">
     <h2>Análisis de IA</h2>
     {% if r.ia_estado == 'ok' %}
       <div class="puntaje">
@@ -54,11 +53,13 @@
     {% endif %}
   </section>
 
+  <div data-vivo="cierre">
   {% if r.estado == 'resuelto' %}
   <section class="tarjeta">
     <h2>Resuelto</h2>
     <p class="suave">Cerrado {{ r.cerrado_en|hace }}.</p>
     {% if r.nota_cierre %}<p>{{ r.nota_cierre }}</p>{% endif %}
+    {% if r.tiene_foto_cierre %}<img class="foto-reporte" src="{{ url_for('foto_cierre', reporte_id=r.id) }}" alt="Foto del lugar ya resuelto">{% endif %}
   </section>
   {% endif %}
   </div>
@@ -66,5 +67,6 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/reporte.js') }}"></script>
+{% set vivo_reporte = r.id %}
+{% include "_vivo.html" %}
 {% endblock %}

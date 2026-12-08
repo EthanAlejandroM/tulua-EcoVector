@@ -239,6 +239,7 @@ _candado = threading.Lock()
 
 def _procesar(reporte_id: int, carpeta_fotos: str) -> None:
     from db import conexion  # import tardío: db.py necesita el .env cargado
+    import sincronizacion  # import tardío: necesita Firebase ya inicializado por app.py
 
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
@@ -260,10 +261,12 @@ def _procesar(reporte_id: int, carpeta_fotos: str) -> None:
                  MODELO_USADO, datetime.now(timezone.utc), reporte_id),
             )
         log.info("Reporte %s clasificado: %s (%s)", reporte_id, res["nivel"], res["puntaje"])
+        sincronizacion.sincronizar_reporte(reporte_id)
     except Exception as e:  # el reporte NO se pierde: queda con ia_estado = 'error'
         log.exception("Falló el análisis del reporte %s", reporte_id)
         with conexion() as con, con.cursor() as cur:
             cur.execute("UPDATE reportes SET ia_estado = 'error' WHERE id = %s", (reporte_id,))
+        sincronizacion.sincronizar_reporte(reporte_id)
 
 
 def _bucle(carpeta_fotos: str) -> None:

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block titulo %}Reporte {{ r.id|cod }}{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block contenido %}
+{% set nav = 'reportes' %}
+{% include "_barra.html" %}
+<main class="panel">
+  <a class="volver" href="{{ url_for('lista_reportes') }}">← Volver a reportes</a>
+
+  <header class="encabezado" data-vivo="cabecera">
+    <h1>Reporte {{ r.id|cod }} · {{ r.descripcion|titulo }}
+      {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">Riesgo {{ NIVELES[r.nivel_riesgo]|lower }}</span>{% endif %}
+      <span class="etiqueta estado-chip {{ r.estado }}" id="chip-estado">{{ ESTADOS[r.estado] }}</span>
+    </h1>
+    <p class="suave">{{ r.barrio and 'Barrio ' ~ r.barrio or 'Tuluá' }} · reportado {{ r.creado_en|hace }} por un ciudadano</p>
+  </header>
+
+  <div class="detalle-grid">
+    <div class="detalle-izq">
+      <section class="tarjeta sin-relleno">
+        {% if r.tiene_foto %}
+        <img class="foto-reporte grande" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="Foto del lugar enviada por el ciudadano">
+        {% endif %}
+        <div class="pie-foto">
+          <small class="suave">Descripción del ciudadano</small>
+          <p>{{ r.descripcion }}</p>
+        </div>
+      </section>
+
+      <div data-vivo="cierre">
+      {% if r.estado == 'resuelto' and (r.tiene_foto_cierre or r.nota_cierre) %}
+      <section class="tarjeta">
+        <h2>Cierre</h2>
+        {% if r.nota_cierre %}<p>{{ r.nota_cierre }}</p>{% endif %}
+        {% if r.tiene_foto_cierre %}
+        <img class="foto-reporte" src="{{ url_for('foto_cierre', reporte_id=r.id) }}" alt="Foto del lugar ya resuelto">
+        {% endif %}
+      </section>
+      {% endif %}
+      </div>
+
+      <section class="tarjeta" aria-labelledby="t-hist" data-vivo="historial">
+        <h2 id="t-hist">Historial</h2>
+        <ol class="historial">
+          {% for e in eventos %}
+          <li class="{{ e.tipo }}">
+            <strong>{{ e.texto }}</strong>
+            <small class="suave">{{ e.momento|hora }}</small>
+            {% if e.detalle %}<small>{{ e.detalle }}</small>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </div>
+
+    <aside class="detalle-der">
+      <section class="tarjeta" aria-labelledby="t-gest">
+        <h2 id="t-gest">Gestión del reporte</h2>
+        <form id="form-estado" novalidate data-url="{{ url_for('api_cambiar_estado', reporte_id=r.id) }}" data-actual="{{ r.estado }}">
+          <fieldset class="segmentado">
+            <legend class="etiqueta-campo">Estado</legend>
+            {% for clave, nombre in ESTADOS.items() %}
+            <label class="seg {{ clave }}">
+              <input type="radio" name="estado" value="{{ clave }}" {{ 'checked' if r.estado == clave }}>
+              <span>{{ nombre }}</span>
+            </label>
+            {% endfor %}
+          </fieldset>
+
+          <label class="etiqueta-campo" for="nota">Nota <span class="suave" id="nota-opc">(opcional)</span></label>
+          <textarea id="nota" name="nota" rows="3" maxlength="500"
+            placeholder="Ej: tanque tapado y larvicida aplicado"></textarea>
+
+          <div id="bloque-foto" hidden>
+            <label class="boton secundario" for="foto_cierre">Adjuntar foto del lugar resuelto</label>
+            <input id="foto_cierre" name="foto_cierre" type="file" accept="image/*" class="solo-lectores">
+            <small class="suave" id="foto-cierre-nombre"></small>
+          </div>
+
+          <p id="aviso-cambio" class="mensaje" role="status" hidden></p>
+          <p id="msg-estado" class="mensaje" role="alert" hidden></p>
+          <button type="submit" class="boton" id="guardar">Guardar estado</button>
+          <small class="suave nota-izq">El ciudadano que reportó verá el nuevo estado.</small>
+        </form>
+      </section>
+
+      <section class="tarjeta" aria-labelledby="t-ia" data-vivo="ia">
+        <h2 id="t-ia">Análisis de IA</h2>
+        {% if r.ia_estado == 'ok' %}
+          <div class="puntaje"><span>Puntaje de riesgo</span><strong class="{{ r.nivel_riesgo }}">{{ r.puntaje_riesgo }} / 100</strong></div>
+          <div class="barra-puntaje" role="img" aria-label="Puntaje {{ r.puntaje_riesgo }} de 100"><i class="{{ r.nivel_riesgo }}" style="width: {{ r.puntaje_riesgo }}%"></i></div>
+          <p>{{ r.analisis_ia }}</p>
+          {% if r.indicadores %}<div class="etiquetas">{% for i in r.indicadores %}<span class="etiqueta neutro">{{ i }}</span>{% endfor %}</div>{% endif %}
+          <small class="suave sep-arriba">Clasificado con un modelo local en Ollama{{ ' (' ~ r.modelo_ia ~ ')' if r.modelo_ia and r.modelo_ia != 'simulado' }}.{% if r.modelo_ia == 'simulado' %} <b>Análisis simulado, no mira la foto.</b>{% endif %}</small>
+        {% elif r.ia_estado == 'pendiente' %}
+          <p class="analizando" role="status"><i class="spinner" aria-hidden="true"></i>La IA está analizando este reporte.</p>
+        {% else %}
+          <p>La IA no pudo clasificar este reporte. Revisa la foto y la descripción para decidir la prioridad.</p>
+          <small class="suave">Para reintentar: <code>flask --app app reanalizar</code></small>
+        {% endif %}
+      </section>
+
+      <section class="tarjeta sin-relleno" aria-label="Ubicación del reporte">
+        <div id="mini-mapa" class="mini-mapa" data-lat="{{ r.lat }}" data-lng="{{ r.lng }}" data-nivel="{{ r.nivel_riesgo or 'sinclasificar' }}"
+             role="img" aria-label="Ubicación del reporte en el mapa"></div>
+        <div class="pie-foto"><small class="suave">{{ r.barrio or 'Tuluá' }} · {{ '%.4f'|format(r.lat) }}, {{ '%.4f'|format(r.lng) }}</small></div>
+      </section>
+    </aside>
+  </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/gestion.js') }}"></script>
+{% set vivo_reporte = r.id %}
+{% include "_vivo.html" %}
+{% endblock %}

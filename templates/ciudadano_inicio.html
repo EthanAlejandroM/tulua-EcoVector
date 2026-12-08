@@ -31,7 +31,7 @@
   </ul>
   </section>
 
-  <section class="inicio-lista" aria-labelledby="t-mis">
+  <section aria-labelledby="t-mis">
     <h2 id="t-mis">Mis reportes</h2>
     {% if mis_reportes %}
     <ul class="lista-reportes">
@@ -75,4 +75,5 @@
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='js/mapa.js') }}"></script>
+{% include "_vivo.html" %}
 {% endblock %}
