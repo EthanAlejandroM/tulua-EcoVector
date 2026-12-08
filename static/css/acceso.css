@@ -1,0 +1,78 @@
+/* =====================================================================
+   Ingreso y registro (login.html)
+   Celular: video arriba como franja y formulario debajo.
+   Escritorio: pantalla dividida; el video cambia de lado al registrarse.
+   ===================================================================== */
+.acceso { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; background: #fff; }
+
+/* Video */
+.acceso-video { position: relative; height: 34vh; min-height: 200px; max-height: 300px; overflow: hidden; background: var(--verde-oscuro); }
+.acceso-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.acceso-velo { position: absolute; inset: 0; background: linear-gradient(to top, rgba(20, 87, 63, .85) 0%, rgba(20, 87, 63, .25) 55%, rgba(31, 122, 92, .15) 100%); }
+.acceso-lema { position: absolute; left: 24px; right: 24px; bottom: 20px; margin: 0; color: #fff; font-family: "Space Grotesk", sans-serif; font-weight: 500; font-size: 18px; line-height: 1.3; text-shadow: 0 1px 2px rgba(0, 0, 0, .25); }
+
+/* Panel del formulario */
+.acceso-panel { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 24px 40px; }
+.acceso-logo { position: absolute; top: 16px; right: 20px; width: 44px; height: auto; }
+.acceso-form { width: 100%; max-width: 440px; gap: 10px; }
+.acceso-form[hidden] { display: none; }
+
+.acceso-titulo { text-align: center; display: flex; flex-direction: column; gap: 6px; margin: 4px 0 14px; }
+.acceso-titulo h1 { color: var(--verde); font-size: 32px; }
+.acceso-titulo p { margin: 0; font-size: 17px; color: var(--tinta); }
+
+.acceso-form label, .acceso-roles legend { color: var(--verde); font-size: 15px; font-weight: 700; margin-top: 6px; }
+.acceso-form input[type="text"], .acceso-form input[type="email"], .acceso-form input[type="password"] {
+  height: 52px; border: 1.5px solid var(--verde); border-radius: 16px; padding: 0 16px;
+}
+.acceso-form input:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+
+.acceso-roles { border: 0; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.acceso-roles legend { padding: 0; margin: 0 0 6px; }
+.acceso-form .acceso-rol { display: flex; align-items: center; gap: 14px; margin: 0; padding: 8px 4px; color: var(--verde-oscuro); font-size: 17px; font-weight: 400; cursor: pointer; }
+.acceso-rol input { width: 20px; height: 20px; margin: 0; accent-color: var(--verde); flex: none; }
+
+.acceso-form .boton { margin-top: 14px; border-radius: 16px; font-size: 17px; }
+.acceso-cambio { margin: 8px 0 0; text-align: center; font-size: 14px; color: var(--suave); }
+.acceso-cambio .enlace { padding: 4px 2px; font-size: 14px; }
+.acceso-cambio .enlace:hover { text-decoration: underline; }
+
+/* Escritorio: pantalla dividida */
+@media (min-width: 900px) {
+  .acceso { flex-direction: row; height: 100vh; height: 100dvh; min-height: 560px; }
+  .acceso-video, .acceso-panel { width: 50%; }
+  .acceso-video { height: auto; max-height: none; }
+  .acceso-lema { left: 48px; right: 48px; bottom: 44px; font-size: 26px; max-width: 460px; }
+  .acceso-panel { overflow-y: auto; justify-content: safe center; padding: 40px 56px; }
+  .acceso-logo { position: absolute; top: 24px; right: auto; left: calc(100% - 100px); width: 72px; transition: left .8s cubic-bezier(.77, 0, .18, 1); }
+  .acceso-form { max-width: 460px; }
+  .acceso-titulo h1 { font-size: 40px; }
+  .acceso-form .boton { width: 75%; align-self: center; }
+
+  /* Registro: el video se desliza a la derecha y el formulario a la izquierda */
+  .acceso { position: relative; overflow: hidden; }
+  .acceso-video { position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; }
+  .acceso-panel { margin-left: 50%; height: 100%; }
+  .acceso-video, .acceso-panel { transition: transform .8s cubic-bezier(.77, 0, .18, 1); will-change: transform; }
+  .acceso[data-vista="registro"] .acceso-video { transform: translateX(100%); }
+  .acceso[data-vista="registro"] .acceso-panel { transform: translateX(-100%); }
+  .acceso[data-vista="registro"] .acceso-logo { left: 28px; }
+
+  /* El formulario nuevo aparece cuando el video ya va pasando */
+  .acceso-form:not([hidden]) { animation: acceso-aparecer .55s .35s both ease-out; }
+}
+
+/* Celular: el formulario nuevo aparece con un desvanecido corto */
+@media (max-width: 899px) {
+  .acceso-form:not([hidden]) { animation: acceso-aparecer .35s both ease-out; }
+}
+
+@keyframes acceso-aparecer {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acceso-video, .acceso-panel, .acceso-logo { transition: none; }
+  .acceso-form:not([hidden]) { animation: none; }
+}

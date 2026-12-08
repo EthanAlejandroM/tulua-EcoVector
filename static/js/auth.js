@@ -65,11 +65,14 @@ async function crearSesion(usuarioFirebase) {
 function activarPestana(cual) {
   const ingresar = cual === "ingresar";
 
-  $("tab-ingresar").setAttribute("aria-selected", ingresar);
-  $("tab-registro").setAttribute("aria-selected", !ingresar);
+  // El video cambia de lado según la vista (ver static/css/acceso.css)
+  $("acceso").dataset.vista = cual;
 
   $("form-ingresar").hidden = !ingresar;
   $("form-registro").hidden = ingresar;
+
+  // Llevar el foco al primer campo del formulario visible
+  $(ingresar ? "ing-correo" : "reg-nombre").focus();
 }
 
 $("tab-ingresar").addEventListener("click", () => {
