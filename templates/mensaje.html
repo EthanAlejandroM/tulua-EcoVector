@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}{{ titulo }}{% endblock %}
 {% block contenido %}
+{% set titulo_pagina = titulo %}
 {% include "_barra.html" %}
 <main class="contenedor">
-  <h1>{{ titulo }}</h1>
   <p class="suave">{{ texto }}</p>
   <a class="boton" href="{{ url_for('mapa') }}">Volver al mapa</a>
 </main>

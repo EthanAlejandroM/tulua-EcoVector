@@ -74,6 +74,17 @@
         Deberás verificarlo antes de poder ingresar a la plataforma.
       </p>
 
+      <div class="acceso-legal">
+        <label class="acceso-check">
+          <input type="checkbox" id="reg-terminos" required>
+          <span>Acepto los <a href="{{ url_for('informacion', pagina='terminos') }}" target="_blank" rel="noopener">términos y condiciones</a></span>
+        </label>
+        <label class="acceso-check">
+          <input type="checkbox" id="reg-privacidad" required>
+          <span>Acepto la <a href="{{ url_for('informacion', pagina='privacidad') }}" target="_blank" rel="noopener">política de privacidad</a> y el tratamiento de mis datos</span>
+        </label>
+      </div>
+
       <p id="msg-registro" class="mensaje" role="alert" hidden></p>
       <button type="submit" class="boton">Crear cuenta</button>
 

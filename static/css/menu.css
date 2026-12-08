@@ -126,3 +126,81 @@ html.menu-cerrado .menu .menu-marca { justify-content: flex-start; padding-left:
 .leaflet-tooltip.tip-barrio { font: 13px/1.35 Inter, system-ui, sans-serif; color: var(--tinta); border: 1px solid #2c7b47; border-radius: 10px; padding: 6px 10px; box-shadow: 0 4px 12px rgba(18, 38, 31, .15); }
 .leaflet-tooltip.tip-barrio strong { color: #2c7b47; }
 .leaflet-control-layers { border-radius: 12px !important; font: 13px Inter, system-ui, sans-serif; }
+
+/* ------------------------------------------------ barra de título + soporte */
+.barra-sup {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 16px 0;
+}
+.barra-sup-titulo { font-size: 24px; line-height: 1.15; color: var(--tinta); min-width: 0; overflow-wrap: anywhere; }
+.soporte {
+  flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--menu-borde); border-radius: 50%; background: #fff; color: var(--menu-borde);
+  transition: background .15s, box-shadow .15s;
+}
+.soporte svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.soporte:hover { background: #EEF5EF; box-shadow: 0 4px 10px -4px rgba(44, 123, 71, .5); }
+.soporte:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+/* La página ya no repite el título arriba del contenido */
+.barra-sup + main { padding-top: 12px; }
+
+@media (min-width: 768px) {
+  .barra-sup {
+    position: sticky; top: 0; z-index: 700; min-height: 76px; padding: 12px 32px;
+    background: #fff; border-bottom: 1px solid var(--linea);
+  }
+  .barra-sup-titulo { font-size: 28px; }
+  .barra-sup + main { padding-top: 24px; }
+}
+
+/* ------------------------------------------------ Historial (Control de riesgo) */
+.movimientos .fila-reporte { align-items: flex-start; }
+.movimiento-icono { flex: none; width: 12px; height: 12px; margin: 5px 4px 0 2px; border-radius: 50%; background: var(--borde); }
+.movimiento-icono.estado-en_atencion { background: var(--azul); }
+.movimiento-icono.estado-resuelto { background: var(--bajo); }
+.movimientos .fila-texto strong { white-space: normal; }
+.movimiento-nota { color: var(--tinta); font-style: italic; margin-top: 2px; }
+
+/* ------------------------------------------------ notificaciones del ciudadano */
+.barra-sup-acciones { display: flex; align-items: center; gap: 10px; flex: none; }
+.notif { position: relative; }
+.notif-boton { position: relative; padding: 0; cursor: pointer; font: inherit; }
+.notif-contador {
+  position: absolute; top: -6px; right: -6px; min-width: 21px; height: 21px; padding: 0 5px;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 999px;
+  background: var(--menu-rojo); color: #fff; font-size: 12px; font-weight: 700; line-height: 1;
+  border: 2px solid #fff;
+}
+.notif-panel {
+  position: absolute; top: calc(100% + 10px); right: -54px; z-index: 950; width: min(360px, calc(100vw - 24px));
+  background: #fff; border: 1px solid var(--linea); border-radius: 16px; box-shadow: 0 18px 40px -16px rgba(18, 38, 31, .35);
+  overflow: hidden;
+}
+.notif-panel[hidden] { display: none; }
+.notif-cabeza { margin: 0; padding: 14px 16px 10px; display: flex; flex-direction: column; border-bottom: 1px solid var(--linea); }
+.notif-cabeza small { font-size: 12px; }
+.notif-lista { list-style: none; margin: 0; padding: 4px 0; max-height: min(420px, 60vh); overflow-y: auto; }
+.notif-item { display: flex; gap: 12px; padding: 10px 16px; text-decoration: none; color: var(--tinta); }
+.notif-item:hover { background: #F4F8F5; }
+.notif-item.nueva { background: #EEF5EF; }
+.notif-item:focus-visible { outline: 3px solid #7FB8A4; outline-offset: -3px; }
+.notif-punto { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--borde); }
+.notif-punto.estado-en_atencion { background: var(--azul); }
+.notif-punto.estado-resuelto { background: var(--bajo); }
+.notif-texto { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.notif-titulo { font-size: 14px; line-height: 1.35; }
+.notif-texto small { font-size: 12px; }
+.notif-nota { color: var(--tinta); font-style: italic; }
+.notif-vacia { padding: 14px 16px; font-size: 14px; }
+.notif-aviso {
+  position: fixed; left: 50%; bottom: 24px; z-index: 1200; max-width: min(460px, calc(100vw - 32px));
+  padding: 12px 18px; border-radius: 14px; background: #14573F; color: #fff; font-size: 14px; font-weight: 500;
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .4); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  transition: opacity .25s, transform .25s;
+}
+.notif-aviso.visible { opacity: 1; transform: translate(-50%, 0); }
+body:has(.barra-accion) .notif-aviso { bottom: 96px; }
+@media (min-width: 768px) {
+  .notif-panel { right: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .notif-aviso { transition: none; } }

@@ -6,15 +6,16 @@
 
 {% block contenido %}
 {% set nav = 'reportes' %}
+{% set titulo_pagina = 'Reporte ' ~ (r.id|cod) %}
 {% include "_barra.html" %}
 <main class="panel">
   <a class="volver" href="{{ url_for('lista_reportes') }}">← Volver a reportes</a>
 
   <header class="encabezado" data-vivo="cabecera">
-    <h1>Reporte {{ r.id|cod }} · {{ r.descripcion|titulo }}
+    <h2 class="detalle-titulo">{{ r.descripcion|titulo }}
       {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">Riesgo {{ NIVELES[r.nivel_riesgo]|lower }}</span>{% endif %}
       <span class="etiqueta estado-chip {{ r.estado }}" id="chip-estado">{{ ESTADOS[r.estado] }}</span>
-    </h1>
+    </h2>
     <p class="suave">{{ r.barrio and 'Barrio ' ~ r.barrio or 'Tuluá' }} · reportado {{ r.creado_en|hace }} por un ciudadano</p>
   </header>
 

@@ -229,7 +229,7 @@ a { color: var(--verde); }
   /* Detalle: foto fija a la izquierda, información a la derecha */
   .detalle.con-foto { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 32px; align-items: start; }
   .detalle.con-foto .detalle-cabeza { grid-column: 1 / -1; }
-  .detalle-media { position: sticky; top: 24px; }
+  .detalle-media { position: static; } /* la foto queda quieta en su sitio al bajar */
   .detalle .foto-reporte { max-height: calc(100vh - 48px); }
   .detalle:not(.con-foto) { max-width: 720px; }
 
@@ -270,7 +270,7 @@ a { color: var(--verde); }
 }
 
 .panel { max-width: 1240px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 16px; }
-.panel .encabezado h1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.panel .encabezado h1, .panel .detalle-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .panel .tarjeta h2 { font-size: 18px; }
 .panel .volver { padding: 4px 0; }
 
@@ -363,3 +363,17 @@ a { color: var(--verde); }
 #bloque-foto[hidden] { display: none; }
 .nota-izq { font-size: 12px; }
 code { background: #EEF3EF; border-radius: 6px; padding: 1px 6px; font-size: 12px; }
+
+/* Vista del mapa: puntos o mapa de calor (panel de Control de riesgo) */
+.vista-mapa { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border-radius: 14px; background: #EEF3EF; }
+.vista-mapa[hidden] { display: none; }
+.vista-boton {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--suave); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
+}
+.vista-boton svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.vista-boton.activa { background: #fff; color: var(--verde-oscuro); font-weight: 600; box-shadow: 0 1px 3px rgba(18, 38, 31, .15); }
+.vista-boton:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+.leyenda-calor { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--suave); }
+.leyenda-calor[hidden], .leyenda[hidden] { display: none; }
+.leyenda-calor i { flex: 0 1 220px; height: 10px; border-radius: 6px; background: linear-gradient(to right, #85b184, #E0A21B, #C8421A, #8F2A08); }

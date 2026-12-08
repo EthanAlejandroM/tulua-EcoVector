@@ -1,0 +1,142 @@
+/* =====================================================================
+   Pie de página (templates/_pie.html), cabecera pública y páginas
+   informativas (templates/informacion.html)
+   ===================================================================== */
+.pie { background: #14573F; color: #E3F1E8; font-size: 14px; }
+/* En páginas cortas el pie se queda abajo del todo (y no a mitad de pantalla) */
+body { min-height: 100vh; min-height: 100dvh; }
+.pie { position: sticky; top: 100vh; top: 100dvh; }
+.pie-interior {
+  max-width: 1200px; margin: 0 auto; padding: 36px 20px 28px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px;
+}
+.pie a { color: #E3F1E8; text-decoration: none; }
+.pie a:hover { color: #fff; text-decoration: underline; }
+.pie a:focus-visible { outline: 3px solid #9FD9BD; outline-offset: 2px; border-radius: 6px; }
+
+.pie-marca { display: flex; flex-direction: column; gap: 14px; }
+.pie-marca p { margin: 0; max-width: 380px; line-height: 1.55; color: #C9E3D3; }
+.pie-logo { display: inline-flex; align-items: center; gap: 10px; align-self: flex-start; }
+.pie-logo img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 12px; padding: 4px; }
+.pie-logo span { display: flex; flex-direction: column; line-height: 1.1; }
+.pie-logo strong { font-family: "Space Grotesk", sans-serif; font-size: 21px; color: #fff; }
+.pie-logo small { font-size: 13px; font-weight: 600; color: #F4B9BE; letter-spacing: .02em; }
+.pie a.pie-logo:hover { text-decoration: none; }
+
+.pie-redes { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.pie-redes a {
+  width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid rgba(255, 255, 255, .45); border-radius: 50%; transition: background .15s, border-color .15s;
+}
+.pie-redes a:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
+.pie-redes svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pie-redes svg .relleno { fill: currentColor; stroke: none; }
+
+.pie-columnas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
+.pie-columnas h2 { font-family: Inter, system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #fff; margin: 0 0 10px; }
+.pie-columnas ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.pie-base {
+  max-width: 1200px; margin: 0 auto; padding: 16px 20px 20px; border-top: 1px solid rgba(255, 255, 255, .18);
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; font-size: 13px; color: #B5D5C2;
+}
+
+/* En celular, el botón fijo de "Reportar" no debe tapar el final del pie */
+@media (max-width: 1023px) {
+  body:has(.barra-accion) .pie-base { padding-bottom: 100px; }
+}
+/* Ya no hace falta tanto espacio abajo cuando no hay botón fijo */
+body:not(:has(.barra-accion)) .app { padding-bottom: 48px; }
+
+@media (min-width: 768px) {
+  .pie-interior { padding: 44px 32px 32px; }
+  .pie-columnas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pie-base { padding: 16px 32px 22px; }
+}
+@media (min-width: 1024px) {
+  .pie-interior { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.8fr); gap: 48px; }
+}
+
+/* ------------------------------------------------ cabecera sin sesión */
+.cabecera-publica {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 16px; border-bottom: 2px solid #2c7b47; background: #fff;
+}
+.cabecera-publica .menu-marca img { width: 40px; height: 40px; }
+.cabecera-publica-boton { min-height: 42px; font-size: 15px; padding: 0 16px; }
+@media (min-width: 768px) { .cabecera-publica { padding: 14px 32px; } }
+
+/* ------------------------------------------------ páginas informativas */
+.info { gap: 20px; }
+.info-entradilla { margin: 0; font-size: 17px; line-height: 1.55; max-width: 760px; }
+.info-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 900px) { .info-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.info .tarjeta h2 { font-size: 19px; color: #2c7b47; margin: 0; }
+.info-legal { gap: 10px; max-width: 820px; }
+.info-legal h2 { margin-top: 10px !important; }
+.info-legal p { line-height: 1.6; }
+.info-preguntas { display: flex; flex-direction: column; gap: 10px; max-width: 820px; }
+.info-preguntas summary { cursor: pointer; font-weight: 600; font-size: 16px; color: #164a2a; }
+.info-preguntas summary:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; border-radius: 6px; }
+.info-preguntas details p { margin: 8px 0 0; line-height: 1.55; }
+
+/* ------------------------------------------------ casillas del registro */
+.acceso-legal { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.acceso-form .acceso-check {
+  display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 4px;
+  font-size: 15px; font-weight: 400; color: var(--tinta); cursor: pointer; line-height: 1.4;
+}
+.acceso-check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--verde); cursor: pointer; }
+.acceso-check a { font-weight: 600; }
+.acceso-check input:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+
+/* ------------------------------------------------ banners con imagen y video */
+.banner {
+  position: relative; display: flex; align-items: flex-end; min-height: 150px; padding: 20px;
+  border-radius: 18px; overflow: hidden; color: #fff; background: #14573F center / cover no-repeat;
+}
+.banner::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 40, 26, .78), rgba(10, 40, 26, .15) 70%); }
+.banner-texto { position: relative; display: flex; flex-direction: column; gap: 4px; max-width: 560px; }
+.banner-texto strong { font-family: "Space Grotesk", sans-serif; font-size: 22px; line-height: 1.2; }
+.banner-texto p { margin: 0; font-size: 14px; line-height: 1.45; color: #E3F1E8; }
+.banner-hojas { background-image: url("../img/banner-hojas.jpg"); }
+.banner-guacamayas { background-image: url("../img/banner-guacamayas.jpg"); background-position: 30% center; }
+.banner-ciudad { background-image: url("../img/banner-ciudad.jpg"); min-height: 190px; }
+/* En las guacamayas el texto va al centro, entre las dos aves */
+.banner-guacamayas { justify-content: center; text-align: center; }
+.banner-guacamayas::before { background: radial-gradient(ellipse at center, rgba(10, 40, 26, .55), rgba(10, 40, 26, .1) 70%); }
+.banner-guacamayas .banner-texto { align-items: center; text-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+
+.hero-video { position: relative; display: flex; align-items: flex-end; min-height: 260px; border-radius: 20px; overflow: hidden; background: #14573F; color: #fff; }
+.hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero-velo { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 40, 26, .85) 0%, rgba(10, 40, 26, .35) 55%, rgba(10, 40, 26, .1) 100%); }
+.hero-texto { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 22px 20px; max-width: 620px; }
+.hero-saludo { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #BFE3CF; }
+.hero-texto h2 { font-size: 26px; line-height: 1.15; color: #fff; margin: 0 !important; }
+.hero-texto p { margin: 0; color: #E3F1E8; font-size: 15px; line-height: 1.45; }
+.hero-boton { margin-top: 8px; min-height: 46px; background: #fff; color: #14573F; }
+.hero-boton:hover { background: #EEF5EF; }
+.mapa-subtitulo { font-size: 20px; margin: 0 !important; }
+/* Con el banner arriba, el mapa ya no ocupa toda la pantalla */
+.pagina-mapa .hero-video ~ .mapa { height: clamp(340px, 62vh, 640px); }
+
+@media (min-width: 768px) {
+  .banner { min-height: 180px; padding: 28px 32px; }
+  .banner-texto strong { font-size: 26px; }
+  .banner-texto p { font-size: 15px; }
+  .banner-ciudad { min-height: 240px; }
+  .hero-video { min-height: 320px; }
+  .hero-texto { padding: 32px 36px; }
+  .hero-texto h2 { font-size: 34px; }
+}
+
+/* ------------------------------------------------ exportar a Excel / PDF */
+.exportar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; }
+.boton-exportar {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 14px;
+  border: 1.5px solid #2c7b47; border-radius: 12px; background: #fff; color: #164a2a;
+  font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.boton-exportar svg { width: 18px; height: 18px; fill: none; stroke: #2c7b47; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.boton-exportar:hover { background: #EEF5EF; }
+.boton-exportar:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }

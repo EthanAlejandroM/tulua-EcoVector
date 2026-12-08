@@ -7,9 +7,12 @@ Flujo:
   * Para ser "Control de riesgo" el correo debe pertenecer a un dominio de
     la tabla dominios_autorizados Y estar verificado.
 """
+import io
 import json
+import logging
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -17,7 +20,7 @@ import click
 import firebase_admin
 from dotenv import load_dotenv
 from firebase_admin import auth, credentials
-from flask import (Flask, abort, jsonify, redirect, render_template, request,
+from flask import (Flask, Response, abort, g, jsonify, redirect, render_template, request,
                    send_from_directory, session, url_for)
 from psycopg2.extras import RealDictCursor
 
@@ -70,6 +73,26 @@ EXIGIR_VERIFICACION_A_TODOS = (
 )
 
 
+# Identificador de este arranque de Flask. Cambia cada vez que el servidor se reinicia
+# (también cuando el modo debug recarga por un cambio en el código). Las sesiones
+# abiertas antes del reinicio dejan de valer y la persona vuelve al inicio de sesión.
+ARRANQUE_ID = secrets.token_hex(8)
+# Páginas que se pueden ver sin sesión (no se redirigen al login)
+RUTAS_PUBLICAS = {"inicio", "informacion", "static", "api_registro", "api_sesion", "salir"}
+
+
+@app.before_request
+def cerrar_sesiones_de_otro_arranque():
+    if "usuario_id" not in session or session.get("arranque") == ARRANQUE_ID:
+        return None
+    session.clear()
+    if request.endpoint in RUTAS_PUBLICAS:
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, mensaje="La sesión se cerró. Vuelve a iniciar sesión.", codigo=None), 401
+    return redirect(url_for("inicio"))
+
+
 # ---------------------------------------------------------------- utilidades
 def error(mensaje, codigo_http, codigo=None):
     return jsonify(ok=False, mensaje=mensaje, codigo=codigo), codigo_http
@@ -116,6 +139,56 @@ TZ_CO = timezone(timedelta(hours=-5))  # Colombia no tiene horario de verano
 MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
 
 
+@app.context_processor
+def datos_comunes():
+    """Variables disponibles en todas las plantillas (por ejemplo, el año del pie de página)."""
+    return {"anio_actual": datetime.now(TZ_CO).year, "notificaciones_ciudadano": notificaciones_ciudadano}
+
+
+def notificaciones_ciudadano():
+    """Avisos del ciudadano: cada cambio de estado (o nota) que Control de riesgo hizo en
+    sus reportes. "Nuevas" = posteriores a la última vez que abrió la campana.
+    Se calcula una sola vez por petición. Si falta sql/08, no rompe la página."""
+    if "notificaciones" in g:
+        return g.notificaciones
+    datos = {"nuevas": 0, "lista": []}
+    if session.get("rol") == "ciudadano":
+        try:
+            with conexion() as con:
+                with con.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        """
+                        SELECT h.id, h.reporte_id, h.estado_anterior, h.estado_nuevo, h.nota,
+                               h.creado_en, r.descripcion,
+                               h.creado_en > u.notificaciones_vistas_en AS nueva
+                        FROM reporte_historial h
+                        JOIN reportes r ON r.id = h.reporte_id
+                        JOIN usuarios u ON u.id = r.usuario_id
+                        WHERE r.usuario_id = %s
+                        ORDER BY h.creado_en DESC
+                        LIMIT 15
+                        """,
+                        (session["usuario_id"],),
+                    )
+                    datos["lista"] = cur.fetchall()
+                    cur.execute(
+                        """
+                        SELECT count(*) AS n
+                        FROM reporte_historial h
+                        JOIN reportes r ON r.id = h.reporte_id
+                        JOIN usuarios u ON u.id = r.usuario_id
+                        WHERE r.usuario_id = %s AND h.creado_en > u.notificaciones_vistas_en
+                        """,
+                        (session["usuario_id"],),
+                    )
+                    datos["nuevas"] = cur.fetchone()["n"]
+        except Exception as e:  # p. ej. aún no se ejecutó sql/08_notificaciones.sql
+            logging.warning("No se pudieron leer las notificaciones: %s", e)
+            datos = {"nuevas": 0, "lista": []}
+    g.notificaciones = datos
+    return datos
+
+
 def hora(momento):
     """'7:02 p. m.' (hoy) o '5 dic, 7:02 p. m.' (otro día), en hora de Colombia."""
     m = momento.astimezone(TZ_CO)
@@ -151,23 +224,27 @@ def inicio():
     return render_template("login.html", firebase_config=FIREBASE_CONFIG)
 
 
+def indicadores(cur):
+    """Tarjetas de resumen de Control de riesgo (se muestran en Historial)."""
+    cur.execute(
+        """
+        SELECT
+          count(*) FILTER (WHERE creado_en > now() - interval '7 days')            AS total_7d,
+          count(*) FILTER (WHERE nivel_riesgo = 'alto' AND estado <> 'resuelto')   AS alto_abiertos,
+          count(*) FILTER (WHERE estado = 'pendiente')                             AS pendientes,
+          count(*) FILTER (WHERE estado = 'en_atencion')                           AS en_atencion,
+          count(*) FILTER (WHERE estado = 'resuelto'
+                           AND cerrado_en > now() - interval '7 days')             AS resueltos_7d
+        FROM reportes
+        """
+    )
+    return cur.fetchone()
+
+
 def panel_control():
-    """Inicio de Control de riesgo: indicadores, mapa, cola de trabajo y barrios."""
+    """Inicio de Control de riesgo: mapa, cola de trabajo y barrios."""
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(
-                """
-                SELECT
-                  count(*) FILTER (WHERE creado_en > now() - interval '7 days')            AS total_7d,
-                  count(*) FILTER (WHERE nivel_riesgo = 'alto' AND estado <> 'resuelto')   AS alto_abiertos,
-                  count(*) FILTER (WHERE estado = 'pendiente')                             AS pendientes,
-                  count(*) FILTER (WHERE estado = 'en_atencion')                           AS en_atencion,
-                  count(*) FILTER (WHERE estado = 'resuelto'
-                                   AND cerrado_en > now() - interval '7 days')             AS resueltos_7d
-                FROM reportes
-                """
-            )
-            kpis = cur.fetchone()
             # Cola de trabajo: lo abierto, primero lo más grave y lo más reciente
             cur.execute(
                 """
@@ -192,7 +269,7 @@ def panel_control():
             )
             barrios = cur.fetchall()
     return render_template(
-        "control_panel.html", kpis=kpis, por_gestionar=por_gestionar,
+        "control_panel.html", por_gestionar=por_gestionar,
         barrios=barrios, tulua=TULUA,
     )
 
@@ -203,6 +280,29 @@ def mapa():
     if session.get("rol") == "control_riesgo":
         return panel_control()
     return render_template("ciudadano_inicio.html", tulua=TULUA)
+
+
+@app.get("/historial")
+@rol_requerido("control_riesgo")
+def historial():
+    """Resumen (las tarjetas que antes estaban sobre el mapa) y últimos cambios de estado."""
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            kpis = indicadores(cur)
+            cur.execute(
+                """
+                SELECT h.reporte_id, h.estado_anterior, h.estado_nuevo, h.nota, h.creado_en,
+                       u.nombre AS autor, r.descripcion, b.nombre AS barrio
+                FROM reporte_historial h
+                JOIN reportes r ON r.id = h.reporte_id
+                JOIN usuarios u ON u.id = h.usuario_id
+                LEFT JOIN barrios b ON b.id = r.barrio_id
+                ORDER BY h.creado_en DESC
+                LIMIT 50
+                """
+            )
+            movimientos = cur.fetchall()
+    return render_template("control_historial.html", kpis=kpis, movimientos=movimientos)
 
 
 @app.get("/mis-reportes")
@@ -567,6 +667,21 @@ def _peticion_propia():
     return request.headers.get("X-Requested-With") == "fetch"
 
 
+@app.post("/api/notificaciones/vistas")
+@rol_requerido("ciudadano")
+def api_notificaciones_vistas():
+    """El ciudadano abrió la campana: lo anterior deja de contar como nuevo."""
+    if not _peticion_propia():
+        return error("Petición no permitida.", 403)
+    with conexion() as con:
+        with con.cursor() as cur:
+            cur.execute(
+                "UPDATE usuarios SET notificaciones_vistas_en = now() WHERE id = %s",
+                (session["usuario_id"],),
+            )
+    return jsonify(ok=True)
+
+
 @app.post("/api/blog")
 @rol_requerido("control_riesgo")
 def api_crear_publicacion():
@@ -633,6 +748,195 @@ def api_eliminar_publicacion(pub_id):
     return jsonify(ok=True, destino=url_for("blog"))
 
 
+# ------------------------------------------------- exportar reportes (Excel / PDF)
+COLUMNAS_EXPORTAR = [
+    ("Código", 10), ("Fecha", 17), ("Barrio", 18), ("Descripción", 48), ("Riesgo", 9),
+    ("Puntaje", 8), ("Estado", 12), ("Cerrado", 17), ("Nota de cierre", 36),
+    ("Latitud", 11), ("Longitud", 11),
+]
+
+
+def _filas_exportar(donde, params):
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                f"""
+                SELECT r.id, r.creado_en, b.nombre AS barrio, r.descripcion, r.nivel_riesgo,
+                       r.puntaje_riesgo, r.estado, r.cerrado_en, r.nota_cierre,
+                       ST_Y(r.geom) AS lat, ST_X(r.geom) AS lng
+                FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
+                {donde}
+                ORDER BY r.creado_en DESC
+                LIMIT 5000
+                """,
+                params,
+            )
+            return cur.fetchall()
+
+
+def _fecha_co(m):
+    return m.astimezone(TZ_CO).strftime("%Y-%m-%d %H:%M") if m else ""
+
+
+def _valores(f):
+    return [
+        f"#{f['id']:04d}", _fecha_co(f["creado_en"]), f["barrio"] or "", f["descripcion"] or "",
+        NIVELES.get(f["nivel_riesgo"], "Sin clasificar"), f["puntaje_riesgo"],
+        ESTADOS[f["estado"]], _fecha_co(f["cerrado_en"]), f["nota_cierre"] or "",
+        round(f["lat"], 6) if f["lat"] is not None else None,
+        round(f["lng"], 6) if f["lng"] is not None else None,
+    ]
+
+
+def _exportar(filas, formato, titulo_doc, nombre):
+    """Arma el archivo en memoria y lo devuelve como descarga."""
+    sello = datetime.now(TZ_CO)
+    archivo = f"{nombre}_{sello:%Y%m%d_%H%M}"
+    try:
+        if formato == "excel":
+            datos = _excel(filas, titulo_doc, sello)
+            tipo, ext = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"
+        else:
+            datos = _pdf(filas, titulo_doc, sello)
+            tipo, ext = "application/pdf", "pdf"
+    except ImportError:
+        return render_template(
+            "mensaje.html", titulo="Falta instalar una librería",
+            texto="Para exportar ejecuta en la terminal: pip install -r requirements.txt "
+                  "y reinicia Flask.",
+        ), 500
+    return Response(
+        datos, mimetype=tipo,
+        headers={"Content-Disposition": f'attachment; filename="{archivo}.{ext}"'},
+    )
+
+
+def _excel(filas, titulo_doc, sello):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Reportes"
+    ws.append([titulo_doc])
+    ws["A1"].font = Font(bold=True, size=14, color="14573F")
+    ws.append([f"Generado el {sello:%Y-%m-%d %H:%M} · {len(filas)} reporte(s)"])
+    ws["A2"].font = Font(italic=True, color="4A5D55")
+    ws.append([])
+    ws.append([c for c, _ in COLUMNAS_EXPORTAR])
+    for i, (_, ancho) in enumerate(COLUMNAS_EXPORTAR, start=1):
+        celda = ws.cell(row=4, column=i)
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill("solid", fgColor="2C7B47")
+        celda.alignment = Alignment(vertical="center")
+        ws.column_dimensions[get_column_letter(i)].width = ancho
+    for f in filas:
+        ws.append(_valores(f))
+    for fila in ws.iter_rows(min_row=5, min_col=4, max_col=4):
+        fila[0].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.freeze_panes = "A5"
+    if filas:
+        ws.auto_filter.ref = f"A4:{get_column_letter(len(COLUMNAS_EXPORTAR))}{len(filas) + 4}"
+    salida = io.BytesIO()
+    wb.save(salida)
+    return salida.getvalue()
+
+
+def _latin1(texto):
+    """Las fuentes básicas del PDF solo traen caracteres latinos (tildes y ñ sí)."""
+    texto = str(texto).replace("\u2192", "->").replace("\u2026", "...").replace("\u201c", '"').replace("\u201d", '"')
+    return texto.encode("latin-1", "replace").decode("latin-1")
+
+
+def _pdf(filas, titulo_doc, sello):
+    from fpdf import FPDF
+    from fpdf.fonts import FontFace
+
+    pdf = FPDF(orientation="L", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.set_title(_latin1(titulo_doc))
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.set_text_color(20, 87, 63)
+    pdf.cell(0, 9, _latin1(titulo_doc), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(74, 93, 85)
+    pdf.cell(0, 6, _latin1(f"Generado el {sello:%Y-%m-%d %H:%M} - {len(filas)} reporte(s)"),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
+
+    cols = [("Código", 16), ("Fecha", 28), ("Barrio", 32), ("Descripción", 82),
+            ("Riesgo", 20), ("Puntaje", 15), ("Estado", 22), ("Cerrado", 28), ("Nota", 34)]
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_font("Helvetica", "", 8)
+    encabezado = FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=(44, 123, 71))
+    with pdf.table(
+        col_widths=[a for _, a in cols], text_align="LEFT", line_height=4.6,
+        headings_style=encabezado, repeat_headings=1,
+        cell_fill_color=(238, 245, 239), cell_fill_mode="ROWS",
+    ) as tabla:
+        enc = tabla.row()
+        for c, _ in cols:
+            enc.cell(_latin1(c))
+        for f in filas:
+            v = _valores(f)
+            fila = tabla.row()
+            for celda in (v[0], v[1], v[2], titulo(v[3], 160), v[4],
+                          "" if v[5] is None else str(v[5]), v[6], v[7], titulo(v[8], 60)):
+                fila.cell(_latin1(celda))
+    return bytes(pdf.output())
+
+
+@app.get("/reportes/exportar/<formato>")
+@rol_requerido("control_riesgo")
+def exportar_reportes(formato):
+    if formato not in ("excel", "pdf"):
+        abort(404)
+    estado = request.args.get("estado", "todos")
+    nivel = request.args.get("nivel", "todos")
+    filtros, params = [], []
+    if estado in ESTADOS:
+        filtros.append("r.estado = %s")
+        params.append(estado)
+    if nivel in NIVELES:
+        filtros.append("r.nivel_riesgo = %s")
+        params.append(nivel)
+    donde = ("WHERE " + " AND ".join(filtros)) if filtros else ""
+    return _exportar(_filas_exportar(donde, params), formato,
+                     "TuluaEco-Vector · Reportes de criaderos", "reportes")
+
+
+@app.get("/mis-reportes/exportar/<formato>")
+@rol_requerido("ciudadano")
+def exportar_mis_reportes(formato):
+    if formato not in ("excel", "pdf"):
+        abort(404)
+    filas = _filas_exportar("WHERE r.usuario_id = %s", [session["usuario_id"]])
+    return _exportar(filas, formato, f"Mis reportes · {session.get('nombre', '')}", "mis_reportes")
+
+
+# --------------------------------------------- páginas informativas (pie de página)
+PAGINAS_INFO = {
+    "quienes-somos": "Quiénes somos",
+    "contacto": "Contáctanos",
+    "preguntas-frecuentes": "Preguntas frecuentes",
+    "terminos": "Términos y condiciones",
+    "privacidad": "Política de privacidad",
+}
+app.jinja_env.globals.update(PAGINAS_INFO=PAGINAS_INFO)
+
+
+@app.get("/informacion/<pagina>")
+def informacion(pagina):
+    """Públicas: se pueden abrir sin sesión (por ejemplo, desde el registro)."""
+    if pagina not in PAGINAS_INFO:
+        abort(404)
+    return render_template(
+        "informacion.html", pagina=pagina, titulo=PAGINAS_INFO[pagina]
+    )
+
+
 @app.post("/salir")
 def salir():
     session.clear()
@@ -669,6 +973,12 @@ def api_registro():
         return error("La contraseña debe tener al menos 6 caracteres.", 400)
     if rol not in ROLES:
         return error("Selecciona un rol válido.", 400)
+    # Las dos casillas son obligatorias; se comprueba aquí también porque el
+    # navegador se puede saltar con una petición hecha a mano.
+    if datos.get("acepta_terminos") is not True or datos.get("acepta_privacidad") is not True:
+        return error(
+            "Debes aceptar los términos y condiciones y la política de privacidad.", 400
+        )
 
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
@@ -695,8 +1005,9 @@ def api_registro():
             try:
                 cur.execute(
                     """
-                    INSERT INTO usuarios (firebase_uid, nombre, correo, rol)
-                    VALUES (%s, %s, %s, %s)
+                    INSERT INTO usuarios (firebase_uid, nombre, correo, rol,
+                                          terminos_aceptados_en, privacidad_aceptada_en)
+                    VALUES (%s, %s, %s, %s, now(), now())
                     """,
                     (usuario_fb.uid, nombre, correo, rol),
                 )
@@ -775,6 +1086,7 @@ def api_sesion():
         uid=decodificado["uid"],
         nombre=usuario["nombre"],
         rol=usuario["rol"],
+        arranque=ARRANQUE_ID,
     )
 
     return jsonify(ok=True, destino=url_for("mapa"))

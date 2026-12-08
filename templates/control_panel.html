@@ -6,18 +6,9 @@
 
 {% block contenido %}
 {% set nav = 'mapa' %}
+{% set titulo_pagina = 'Mapa de riesgo' %}
 {% include "_barra.html" %}
 <main class="panel">
-  <h1 class="solo-lectores">Panel de Control de riesgo</h1>
-
-  <section class="kpis" aria-label="Indicadores" data-vivo="kpis">
-    <div class="kpi"><span>Reportes · 7 días</span><strong>{{ kpis.total_7d }}</strong></div>
-    <div class="kpi"><span>Riesgo alto abiertos</span><strong class="alto">{{ kpis.alto_abiertos }}</strong></div>
-    <div class="kpi"><span>Pendientes</span><strong>{{ kpis.pendientes }}</strong></div>
-    <div class="kpi"><span>En atención</span><strong>{{ kpis.en_atencion }}</strong></div>
-    <div class="kpi"><span>Resueltos · 7 días</span><strong class="bajo">{{ kpis.resueltos_7d }}</strong></div>
-  </section>
-
   <div class="panel-grid">
     <section class="tarjeta panel-mapa" aria-labelledby="t-mapa">
       <div class="panel-cabecera">
@@ -29,9 +20,22 @@
           <button type="button" class="pastilla" data-estado="resuelto" aria-pressed="false">Resueltos</button>
         </div>
       </div>
+      <div class="vista-mapa" role="group" aria-label="Cómo ver los reportes en el mapa" id="vista-mapa">
+        <button type="button" class="vista-boton activa" data-vista="puntos" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="2.2"/><circle cx="16" cy="7" r="2.2"/><circle cx="12" cy="15" r="2.2"/><circle cx="18" cy="16" r="2.2"/></svg>
+          Puntos
+        </button>
+        <button type="button" class="vista-boton" data-vista="calor" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-3.6 0-6-2.5-6-5.8 0-3.5 3-5.5 3.5-9.2 2.3 1.4 3.4 3.6 3.2 5.6 1-.6 1.7-1.7 1.9-3 1.9 1.8 3.4 4.3 3.4 6.8 0 3.2-2.4 5.6-6 5.6z"/></svg>
+          Mapa de calor
+        </button>
+      </div>
       <div id="mapa-panel" class="mapa grande-panel" role="img" aria-label="Mapa de riesgo de Tuluá con todos los reportes"
            data-lat="{{ tulua.centro[0] }}" data-lng="{{ tulua.centro[1] }}" data-url="{{ url_for('api_mapa') }}" data-barrios-url="{{ url_for('api_barrios') }}"></div>
-      <ul class="leyenda" aria-label="Leyenda del mapa">
+      <div class="leyenda-calor" id="leyenda-calor" hidden>
+        <span>Menos criaderos</span><i aria-hidden="true"></i><span>Más criaderos y más riesgo</span>
+      </div>
+      <ul class="leyenda" aria-label="Leyenda del mapa" id="leyenda-puntos">
         <li><i class="punto alto"></i>Riesgo alto</li>
         <li><i class="punto medio"></i>Riesgo medio</li>
         <li><i class="punto bajo"></i>Riesgo bajo</li>
@@ -89,6 +93,7 @@
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/vendor/leaflet-heat.js') }}"></script>
 <script src="{{ url_for('static', filename='js/barrios.js') }}"></script>
 <script src="{{ url_for('static', filename='js/panel.js') }}"></script>
 {% include "_vivo.html" %}

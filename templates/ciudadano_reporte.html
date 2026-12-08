@@ -3,13 +3,13 @@
 
 {% block contenido %}
 {% set nav = 'mis_reportes' %}
+{% set titulo_pagina = 'Reporte ' ~ (r.id|cod) %}
 {% include "_barra.html" %}
 <main class="app app-media detalle{% if r.tiene_foto %} con-foto{% endif %}">
   <div class="detalle-cabeza">
   <a class="volver" href="{{ url_for('mis_reportes') }}">← Volver a mis reportes</a>
 
   <header class="encabezado" data-vivo="cabecera">
-    <h1>Reporte {{ r.id|cod }}</h1>
     <p class="suave">{{ r.barrio or 'Tuluá' }} · enviado {{ r.creado_en|hace }}</p>
     <div class="etiquetas">
       {% if r.nivel_riesgo %}<span class="etiqueta {{ r.nivel_riesgo }}">Riesgo {{ NIVELES[r.nivel_riesgo]|lower }}</span>{% endif %}
