@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block titulo %}Historial{% endblock %}
+
+{% block contenido %}
+{% set nav = 'historial' %}
+{% set titulo_pagina = 'Historial' %}
+{% include "_barra.html" %}
+<main class="panel">
+  <header class="encabezado">
+    <p class="suave">Resumen de los reportes y los últimos cambios de estado hechos por Control de riesgo.</p>
+  </header>
+
+  <section class="kpis" aria-label="Indicadores" data-vivo="kpis">
+    <div class="kpi"><span>Reportes · 7 días</span><strong>{{ kpis.total_7d }}</strong></div>
+    <div class="kpi"><span>Riesgo alto abiertos</span><strong class="alto">{{ kpis.alto_abiertos }}</strong></div>
+    <div class="kpi"><span>Pendientes</span><strong>{{ kpis.pendientes }}</strong></div>
+    <div class="kpi"><span>En atención</span><strong>{{ kpis.en_atencion }}</strong></div>
+    <div class="kpi"><span>Resueltos · 7 días</span><strong class="bajo">{{ kpis.resueltos_7d }}</strong></div>
+  </section>
+
+  <section class="tarjeta" aria-labelledby="t-movimientos" data-vivo="movimientos">
+    <h2 id="t-movimientos">Últimos movimientos</h2>
+    {% if movimientos %}
+    <ul class="lista-reportes plana movimientos">
+      {% for m in movimientos %}
+      <li>
+        <a class="fila-reporte" href="{{ url_for('detalle_reporte', reporte_id=m.reporte_id) }}">
+          <span class="movimiento-icono estado-{{ m.estado_nuevo }}" aria-hidden="true"></span>
+          <span class="fila-texto">
+            <strong>Reporte {{ m.reporte_id|cod }} · {{ m.descripcion|titulo(60) }}</strong>
+            <small class="suave">
+              {% if m.estado_anterior %}{{ ESTADOS[m.estado_anterior] }} → {% endif %}{{ ESTADOS[m.estado_nuevo] }}
+              · {{ m.autor }} · {{ m.barrio or 'Tuluá' }}
+            </small>
+            {% if m.nota %}<small class="movimiento-nota">“{{ m.nota }}”</small>{% endif %}
+          </span>
+          <span class="fila-estado">
+            <span class="etiqueta estado-chip {{ m.estado_nuevo }}">{{ ESTADOS[m.estado_nuevo] }}</span>
+            <small class="suave">{{ m.creado_en|hora }}</small>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="suave">Todavía no hay cambios de estado. Aparecerán aquí cuando alguien de Control de riesgo gestione un reporte.</p>
+    {% endif %}
+  </section>
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% include "_vivo.html" %}
+{% endblock %}

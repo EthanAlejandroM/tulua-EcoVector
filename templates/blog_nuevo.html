@@ -6,12 +6,12 @@
 
 {% block contenido %}
 {% set nav = 'blog' %}
+{% set titulo_pagina = 'Crear blog' %}
 {% include "_barra.html" %}
 <main class="app blog-editor">
   <a class="volver" href="{{ url_for('blog') }}">← Volver al blog</a>
 
   <header class="encabezado">
-    <h1>Crear blog</h1>
     <p class="suave">Escribe una noticia o un consejo para la ciudadanía. Se publica para todos al guardar.</p>
   </header>
 

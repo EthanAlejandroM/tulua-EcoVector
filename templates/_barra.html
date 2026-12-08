@@ -1,5 +1,6 @@
 {# Menú de navegación lateral (todas las páginas con sesión).
-   Cada página indica en qué sección está con {% set nav = 'mapa' %} antes del include. #}
+   Cada página indica en qué sección está con {% set nav = 'mapa' %} antes del include,
+   y el título que se ve arriba con {% set titulo_pagina = 'Mapa de riesgo' %}. #}
 {% set es_control = session.rol == 'control_riesgo' %}
 <script>
   // Aplica el estado guardado (abierto/cerrado) antes de pintar, para que no "salte".
@@ -16,6 +17,7 @@
 {%- endmacro %}
 {% set ico_mapa %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.2v13.6l6-2.2 6 2.2 6-2.2V3.8l-6 2.2z"/><path d="M9 4v13.6M15 6.2v13.6"/></svg>{% endset %}
 {% set ico_docs %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6.5L20 7.5V17a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v5h5"/><path d="M4.5 7v13a1 1 0 0 0 1 1H16"/></svg>{% endset %}
+{% set ico_reloj %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>{% endset %}
 {% set ico_blog %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v14a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2z"/><path d="M16 9h3a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1"/><path d="M7.5 8h5M7.5 11.5h5M7.5 15h3"/></svg>{% endset %}
 
 <!-- Barra superior (solo celular): abre el menú -->
@@ -46,6 +48,7 @@
       {{ item(url_for('mapa'), 'mapa', 'Mapa', ico_mapa, nav) }}
       {% if es_control %}
       {{ item(url_for('lista_reportes'), 'reportes', 'Reportes', ico_docs, nav) }}
+      {{ item(url_for('historial'), 'historial', 'Historial', ico_reloj, nav) }}
       {% else %}
       {{ item(url_for('mis_reportes'), 'mis_reportes', 'Mis reportes', ico_docs, nav) }}
       {% endif %}
@@ -69,4 +72,52 @@
     </form>
   </div>
 </aside>
+
+<!-- Barra de título de la página: título a la izquierda, soporte a la derecha -->
+<header class="barra-sup">
+  {% if titulo_pagina %}<h1 class="barra-sup-titulo">{{ titulo_pagina }}</h1>{% else %}<span></span>{% endif %}
+  <div class="barra-sup-acciones">
+    {% if not es_control %}
+    {# Notificaciones del ciudadano: cambios de estado de sus reportes (ver notificaciones_ciudadano en app.py).
+       Las zonas data-vivo se actualizan solas con vivo.js cuando Control de riesgo cambia un reporte. #}
+    {% set notif = notificaciones_ciudadano() %}
+    <div class="notif" id="notif">
+      <button type="button" class="soporte notif-boton" id="notif-boton" aria-expanded="false" aria-controls="notif-panel"
+              title="Notificaciones" data-url="{{ url_for('api_notificaciones_vistas') }}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg>
+        <span class="solo-lectores">Notificaciones</span>
+        <span class="notif-zona" data-vivo="notif-contador">{% if notif.nuevas %}<span class="notif-contador" data-n="{{ notif.nuevas }}">{{ notif.nuevas if notif.nuevas < 10 else '9+' }}<span class="solo-lectores"> nuevas</span></span>{% endif %}</span>
+      </button>
+      <div class="notif-panel" id="notif-panel" hidden>
+        <p class="notif-cabeza"><strong>Notificaciones</strong><small class="suave">Cambios en tus reportes</small></p>
+        <ul class="notif-lista" data-vivo="notif-lista">
+          {% for n in notif.lista %}
+          <li>
+            <a class="notif-item {{ 'nueva' if n.nueva }}" href="{{ url_for('detalle_reporte', reporte_id=n.reporte_id) }}">
+              <span class="notif-punto estado-{{ n.estado_nuevo }}" aria-hidden="true"></span>
+              <span class="notif-texto">
+                {% if n.estado_anterior != n.estado_nuevo %}
+                <span class="notif-titulo">Tu reporte {{ n.reporte_id|cod }} pasó a <strong>{{ ESTADOS[n.estado_nuevo] }}</strong></span>
+                {% else %}
+                <span class="notif-titulo">Control de riesgo agregó una nota a tu reporte {{ n.reporte_id|cod }}</span>
+                {% endif %}
+                <small class="suave">{{ n.descripcion|titulo(50) }}</small>
+                {% if n.nota %}<small class="notif-nota">“{{ n.nota|titulo(90) }}”</small>{% endif %}
+                <small class="suave">{{ n.creado_en|hace }}</small>
+              </span>
+            </a>
+          </li>
+          {% else %}
+          <li class="notif-vacia suave">Aún no tienes notificaciones. Te avisaremos aquí cuando Control de riesgo atienda tus reportes.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+    <a class="soporte" href="{{ url_for('informacion', pagina='contacto') }}" title="Soporte al cliente" aria-label="Soporte al cliente">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><path d="M4 14.5h2.5a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M20 14.5h-2.5a1 1 0 0 0-1 1V19a1 1 0 0 0 1 1H19a1 1 0 0 0 1-1z"/><path d="M19 20c0 1.4-1.6 2-3.5 2H13"/></svg>
+    </a>
+  </div>
+</header>
 <script src="{{ url_for('static', filename='js/menu.js') }}" defer></script>
+{% if not es_control %}<script src="{{ url_for('static', filename='js/notificaciones.js') }}" defer></script>{% endif %}
