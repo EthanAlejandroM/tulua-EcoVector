@@ -3,6 +3,66 @@
 Python (Flask) + Firebase Authentication + PostgreSQL/PostGIS.
 Ollama (modelo con visión) analiza la foto de cada reporte y lo clasifica en riesgo bajo, medio o alto.
 
+## 0. Ponte al día con los últimos cambios (paso a paso)
+
+Si ya tenías el proyecto funcionando, esto es todo lo que tienes que hacer para ver la versión nueva:
+
+1. **Trae el código.** En la carpeta del proyecto: `git pull` (o descarga la rama que te pasen).
+2. **No hay librerías nuevas**, pero por si acaso, con el entorno activado:
+   `pip install -r requirements.txt`
+3. **Ejecuta los dos scripts nuevos en pgAdmin**, sobre la base `tuluaeco_vector`
+   (clic derecho en la base > Query Tool > abre el archivo > **F5**), en este orden:
+   1. `sql/05_blog.sql`: crea la tabla del blog. Sin él, la sección **Blog** da error.
+   2. `sql/06_barrios_tulua.sql`: carga los 79 barrios (aproximados) para dibujarlos en el mapa.
+
+   Los dos se pueden ejecutar más de una vez sin dañar nada.
+4. **Reinicia Flask** (`Ctrl+C` y otra vez `python app.py`) y recarga el navegador con `Ctrl+F5`.
+5. **Prueba con los dos roles** (lista de qué revisar en la sección "Qué hay en la app").
+
+No hay que configurar nada nuevo en Firebase.
+
+### Qué hay en la app
+
+**Login y registro.** La pantalla se divide en dos, con un video de Tuluá. El video se desliza de lado al cambiar
+entre "Inicia sesión" y "Regístrate". El video está en `static/video/login.mp4` (comprimido a 3,4 MB) y el logo en
+`static/img/logo.png`. Los estilos de esta pantalla están en `static/css/acceso.css`.
+
+**Menú lateral** (`templates/_barra.html`, `static/css/menu.css`, `static/js/menu.js`). Está en todas las páginas
+con sesión. Arriba muestra el logo, **EcoVector** y **Tuluá**. El botón redondo del borde lo pliega para dejar
+solo los íconos, y recuerda cómo lo dejaste. Abajo están el nombre del usuario y **Cerrar sesión**. En celular
+se abre con el botón ☰ de arriba.
+
+| Ciudadano | Control de riesgo |
+|-----------|-------------------|
+| **Mapa**: mapa de riesgo con los barrios | **Mapa**: panel con indicadores, mapa con barrios y cola de trabajo |
+| **Mis reportes**: lista + botón "Reportar un criadero" | **Reportes**: todos los reportes con filtros |
+| **Blog**: leer publicaciones | **Blog**: leer, **Crear blog** y eliminar publicaciones |
+
+**Blog.** Lo usa Control de riesgo para publicar consejos, noticias y campañas.
+- **Crear blog** (`/blog/nuevo`) pide imagen principal (opcional), título, descripción corta y contenido. El
+  editor permite negrilla, cursiva, subrayado, subtítulos, citas, listas, enlaces y quitar formato.
+- Las publicaciones se guardan en la tabla `publicaciones` de PostgreSQL. Las imágenes van a `uploads/blog/`
+  (fuera de `static/`: solo las ven usuarios con sesión).
+- El servidor limpia el HTML del editor (`blog_html.py`) para que nadie pueda colar código. Además, la base de
+  datos solo acepta publicaciones de usuarios con rol `control_riesgo` (trigger en `05_blog.sql`).
+- El ciudadano ve el blog, pero no el botón **Crear blog** ni el de eliminar.
+
+**Barrios en el mapa.** Los dos mapas dibujan la división de barrios con borde verde. Al pasar el mouse sale el
+nombre del barrio, y Control de riesgo también ve cuántos reportes abiertos tiene. La casilla
+"Barrios (aproximados)" del mapa los muestra u oculta. Más detalles en "Barrios en el mapa (polígonos)".
+
+**Fondo blanco** en todas las páginas (`--fondo` en `static/css/estilos.css`).
+
+### Problemas comunes
+
+| Síntoma | Causa y solución |
+|---------|------------------|
+| La sección **Blog** da error | Falta ejecutar `sql/05_blog.sql`. |
+| El mapa no muestra barrios | Falta ejecutar `sql/06_barrios_tulua.sql`, o hay que recargar con `Ctrl+F5`. |
+| "Sesión inválida" al ingresar o registrarse | Revisa que la **hora de Windows** esté sincronizada (Configuración > Hora > Sincronizar ahora). La consola de Flask muestra la causa exacta en la línea `verify_id_token falló: ...`. |
+| El registro dice "la cuenta ya existe" | La cuenta sí se creó: ingresa con ese correo desde "Inicia sesión". |
+| El panel de barrios dice "Sin barrio asignado" | Los reportes se asignan a un barrio al ejecutar `06` (o `cargar-barrios`). Los nuevos se asignan solos. |
+
 ## Cómo funciona el login
 
 - **Firebase** guarda correo y contraseña. **PostgreSQL** guarda el perfil: nombre y **rol**.
@@ -29,6 +89,16 @@ La base se crea **una sola vez** con estos dos scripts (ya incluyen todas las ta
 
 `04` agrega el historial de cambios de estado (`reporte_historial`) y la foto de cierre. **Sin él, los reportes
 fallan al cargar.** Se pueden ejecutar más de una vez sin problema.
+
+### Blog: ejecuta también `sql/05_blog.sql`
+
+Crea la tabla `publicaciones` del blog. **Sin él, la sección Blog falla al cargar.** Se puede ejecutar más de
+una vez sin problema. El blog no necesita configurar nada en Firebase: las publicaciones van en PostgreSQL y
+la imagen principal en `uploads/blog/`, igual que las fotos de los reportes.
+
+### Barrios: ejecuta también `sql/06_barrios_tulua.sql`
+
+Carga los polígonos aproximados de 79 barrios (ver "Barrios en el mapa"). Va después de `02`.
 
 ### (Avance 2) `sql/03_reportes_ia.sql`
 
@@ -136,6 +206,35 @@ todos, y a nadie escribir desde el navegador.
 3. Ya hay una cuenta de servicio (`firebase-credentials.json`); no necesitas variables nuevas en el `.env`.
 4. `pip install -r requirements.txt` y, con la base ya con reportes, ejecuta `flask --app app sincronizar` para copiar los existentes.
 
+## Barrios en el mapa (polígonos)
+
+Los mapas del ciudadano y de Control de riesgo dibujan la división de barrios desde la tabla `barrios`
+(`/api/barrios`). Mientras la tabla esté vacía, los mapas se ven como antes.
+
+**De dónde salen los polígonos:** no hay una capa oficial de barrios de Tuluá publicada en datos abiertos.
+Hay que pedir el shapefile de barrios a **Planeación Municipal de Tuluá** (es parte del POT).
+
+**Mientras tanto (aproximados):** `sql/06_barrios_tulua.sql` carga 79 barrios con nombre real tomado de los
+puntos de barrio de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL). Como OSM no tiene los límites, cada
+polígono es la zona más cercana a su punto (Voronoi) recortada a la zona urbana: los bordes son aproximados.
+Ejecútalo en pgAdmin como los demás scripts. El GeoJSON está en `datos/barrios_tulua_aprox.geojson`.
+
+**Cómo cargarlos:**
+
+1. Si te lo dan en shapefile (`.shp`, `.shx`, `.dbf`, `.prj`), conviértelo a GeoJSON. Puedes usar QGIS
+   (clic derecho en la capa > Exportar > Guardar objetos como > GeoJSON, SRC **EPSG:4326**) o
+   https://mapshaper.org (arrastra los 4 archivos juntos > Export > GeoJSON).
+2. Ejecuta:
+
+```bash
+flask --app app cargar-barrios barrios_tulua.geojson
+```
+
+- Detecta solo el campo del nombre (`NOMBRE`, `BARRIO`, `name`...). Si no, usa `--campo NOMBRE_DEL_CAMPO`.
+- Si el archivo quedó en MAGNA-SIRGAS (coordenadas grandes, no latitud/longitud), agrega `--srid 9377` (o `3115`).
+- Se puede ejecutar varias veces: actualiza los barrios con el mismo nombre.
+- Al final asigna el barrio a los reportes que no lo tenían. Si usas Firestore, ejecuta luego `flask --app app sincronizar`.
+
 ## Estructura
 
 ```
@@ -146,7 +245,11 @@ firestore.rules   reglas de seguridad de Firestore (se pegan en la consola)
 sql/              01 crear la base · 02 tablas, reglas (triggers) y datos iniciales
 ia.py             Ollama: prompt, esquema JSON, cálculo de riesgo, cola en segundo plano
 fotos.py          validación y guardado seguro de fotos
-templates/        login, ciudadano_* (inicio, reportar, reporte), control_* (panel, reportes, reporte), mensajes
+blog_html.py      limpieza del HTML del editor del blog (evita XSS)
+templates/        login, _barra (menú lateral), ciudadano_* (inicio, mis_reportes, reportar, reporte), control_* (panel, reportes, reporte), blog_* (lista, detalle, nuevo), mensajes
 static/           estilos, auth.js (Firebase), vivo.js (tiempo real), mapa/reportar.js (ciudadano), panel/gestion.js (control)
-uploads/          fotos de los reportes (se crea sola)
+uploads/          fotos de los reportes y del blog (se crea sola)
+datos/            barrios_tulua_aprox.geojson (fuente de sql/06)
+static/css/       estilos.css (general), acceso.css (login), menu.css (menú lateral), blog.css
+static/video/     video del login
 ```
