@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }}{% endblock %}
+
+{% block contenido %}
+{% set con_sesion = 'usuario_id' in session %}
+{% if con_sesion %}
+  {% set nav = 'informacion' %}
+  {% set titulo_pagina = titulo %}
+  {% include "_barra.html" %}
+{% else %}
+<header class="cabecera-publica">
+  <a class="menu-marca" href="{{ url_for('inicio') }}">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="40" height="40">
+    <span class="menu-marca-texto"><strong>EcoVector</strong><small>Tuluá</small></span>
+  </a>
+  <a class="boton secundario cabecera-publica-boton" href="{{ url_for('inicio') }}">Iniciar sesión</a>
+</header>
+{% endif %}
+
+<main class="app app-media info">
+  {% if not con_sesion %}<h1>{{ titulo }}</h1>{% endif %}
+
+  {% if pagina == 'quienes-somos' %}
+  <section class="banner banner-ciudad" aria-label="Vista aérea de la ciudad">
+    <div class="banner-texto">
+      <strong>Hecho en Tuluá, para Tuluá</strong>
+      <p>Ciudadanía y Control de riesgo trabajando juntos.</p>
+    </div>
+  </section>
+  <p class="info-entradilla">TuluaEco-Vector es una plataforma que une a la ciudadanía y al equipo de Control de riesgo de Tuluá para encontrar y eliminar a tiempo los criaderos del mosquito <em>Aedes aegypti</em>.</p>
+  <section class="info-grid">
+    <article class="tarjeta">
+      <h2>Nuestra misión</h2>
+      <p>Reducir los casos de dengue, zika y chikungunya en el municipio con información en tiempo real: cada reporte ciudadano llega al mapa de riesgo y el equipo de Control de riesgo lo atiende.</p>
+    </article>
+    <article class="tarjeta">
+      <h2>¿Cómo funciona?</h2>
+      <p>Tomas una foto del posible criadero, marcas la ubicación y la enviamos. Una inteligencia artificial estima el nivel de riesgo y Control de riesgo hace seguimiento hasta resolverlo.</p>
+    </article>
+    <article class="tarjeta">
+      <h2>Quiénes estamos detrás</h2>
+      <p>Somos un equipo de estudiantes que desarrolla este proyecto académico con el propósito de aportar a la salud pública de Tuluá, Valle del Cauca.</p>
+    </article>
+  </section>
+
+  {% elif pagina == 'contacto' %}
+  <p class="info-entradilla">¿Tienes una duda, encontraste un problema en la plataforma o quieres proponer una idea? Escríbenos por cualquiera de estos canales.</p>
+  <section class="info-grid">
+    <article class="tarjeta info-canal">
+      <h2>Soporte al cliente</h2>
+      <p>Correo: <a href="#">soporte@tuluaecovector.co</a></p>
+      <p class="suave">Respondemos de lunes a viernes, de 8:00 a. m. a 5:00 p. m.</p>
+    </article>
+    <article class="tarjeta info-canal">
+      <h2>Línea de atención</h2>
+      <p>Teléfono y WhatsApp: <a href="#">+57 300 000 0000</a></p>
+      <p class="suave">Para emergencias de salud llama a la línea 123.</p>
+    </article>
+    <article class="tarjeta info-canal">
+      <h2>Oficina</h2>
+      <p>Tuluá, Valle del Cauca, Colombia</p>
+      <p class="suave">Atención presencial con cita previa.</p>
+    </article>
+  </section>
+
+  {% elif pagina == 'preguntas-frecuentes' %}
+  <section class="info-preguntas">
+    <details class="tarjeta" open>
+      <summary>¿Qué es un criadero de mosquitos?</summary>
+      <p>Cualquier recipiente con agua estancada donde el mosquito puede poner sus huevos: llantas, tanques destapados, floreros, botellas, canaletas tapadas o charcos que no se secan.</p>
+    </details>
+    <details class="tarjeta">
+      <summary>¿Cómo reporto un criadero?</summary>
+      <p>Entra como ciudadano, ve a «Mis reportes» y pulsa «Reportar un criadero». Agrega una foto, una descripción y la ubicación en el mapa.</p>
+    </details>
+    <details class="tarjeta">
+      <summary>¿Quién ve mi reporte?</summary>
+      <p>Tu foto y tu descripción solo las ven tú y el equipo de Control de riesgo. En el mapa público se muestra el punto y el nivel de riesgo, sin tus datos personales.</p>
+    </details>
+    <details class="tarjeta">
+      <summary>¿Cómo sé si ya lo atendieron?</summary>
+      <p>En «Mis reportes» verás el estado de cada uno: Pendiente, En atención o Resuelto. Cuando se resuelve, puede incluir una nota y una foto del lugar.</p>
+    </details>
+    <details class="tarjeta">
+      <summary>¿Puedo registrarme como Control de riesgo?</summary>
+      <p>Sí, pero debes verificar tu correo electrónico antes de ingresar. Este rol es para el personal que atiende los reportes.</p>
+    </details>
+  </section>
+
+  {% elif pagina == 'terminos' %}
+  <article class="tarjeta info-legal">
+    <p class="suave">Última actualización: diciembre de 2026</p>
+    <h2>1. Aceptación</h2>
+    <p>Al crear una cuenta en TuluaEco-Vector aceptas estos términos y condiciones. Si no estás de acuerdo, no uses la plataforma.</p>
+    <h2>2. Uso de la plataforma</h2>
+    <p>La plataforma sirve para reportar posibles criaderos de mosquitos en Tuluá y para que el equipo de Control de riesgo los gestione. Te comprometes a enviar información verdadera, fotos tomadas por ti y ubicaciones reales.</p>
+    <h2>3. Conductas no permitidas</h2>
+    <p>No está permitido enviar reportes falsos, contenido ofensivo, fotos de personas sin su consentimiento ni intentar acceder a cuentas o datos de otras personas.</p>
+    <h2>4. Cuentas</h2>
+    <p>Eres responsable de tu contraseña y de lo que se haga con tu cuenta. Podemos suspender cuentas que incumplan estos términos.</p>
+    <h2>5. Contenido</h2>
+    <p>Al enviar un reporte autorizas su uso para fines de prevención y salud pública. El análisis de riesgo hecho por inteligencia artificial es orientativo y no reemplaza la revisión del personal de salud.</p>
+    <h2>6. Cambios</h2>
+    <p>Podemos actualizar estos términos. Publicaremos la nueva versión en esta página.</p>
+  </article>
+
+  {% elif pagina == 'privacidad' %}
+  <article class="tarjeta info-legal">
+    <p class="suave">Última actualización: diciembre de 2026</p>
+    <h2>1. Responsable</h2>
+    <p>TuluaEco-Vector trata tus datos personales conforme a la Ley 1581 de 2012 de protección de datos personales de Colombia.</p>
+    <h2>2. Datos que recogemos</h2>
+    <p>Nombre, correo electrónico y rol al registrarte; y, en cada reporte, la foto, la descripción, la ubicación y la fecha.</p>
+    <h2>3. Para qué los usamos</h2>
+    <p>Para identificarte al ingresar, mostrar y gestionar tus reportes, elaborar el mapa de riesgo del municipio y comunicarnos contigo sobre el estado de tus reportes.</p>
+    <h2>4. Con quién los compartimos</h2>
+    <p>Tus fotos y descripciones solo las ve el equipo de Control de riesgo. No vendemos ni cedemos tus datos a terceros. La autenticación se hace con Firebase (Google).</p>
+    <h2>5. Tus derechos</h2>
+    <p>Puedes conocer, actualizar, rectificar y pedir la eliminación de tus datos, o revocar la autorización, escribiendo a soporte desde la página <a href="{{ url_for('informacion', pagina='contacto') }}">Contáctanos</a>.</p>
+    <h2>6. Seguridad</h2>
+    <p>Las contraseñas no se guardan en nuestra base de datos y las fotos solo se entregan a usuarios con sesión y permiso para verlas.</p>
+  </article>
+  {% endif %}
+</main>
+{% endblock %}

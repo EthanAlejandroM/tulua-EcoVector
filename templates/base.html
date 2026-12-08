@@ -8,10 +8,12 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/estilos.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/menu.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/pie.css') }}">
   {% block cabeza %}{% endblock %}
 </head>
 <body>
   {% block contenido %}{% endblock %}
+  {% include "_pie.html" %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
