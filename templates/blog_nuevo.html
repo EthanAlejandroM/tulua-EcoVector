@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block titulo %}Crear blog{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/blog.css') }}">
+{% endblock %}
+
+{% block contenido %}
+{% set nav = 'blog' %}
+{% include "_barra.html" %}
+<main class="app blog-editor">
+  <a class="volver" href="{{ url_for('blog') }}">← Volver al blog</a>
+
+  <header class="encabezado">
+    <h1>Crear blog</h1>
+    <p class="suave">Escribe una noticia o un consejo para la ciudadanía. Se publica para todos al guardar.</p>
+  </header>
+
+  <form id="form-blog" class="formulario blog-form" novalidate data-url="{{ url_for('api_crear_publicacion') }}">
+    <!-- Imagen principal -->
+    <div class="paso">
+      <span class="paso-titulo" id="t-imagen">Imagen principal <span class="suave">(opcional)</span></span>
+      <label class="foto-caja blog-foto" for="imagen" aria-describedby="t-imagen">
+        <img id="imagen-vista" alt="Vista previa de la imagen principal" hidden>
+        <span id="imagen-vacia" class="foto-vacia">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/></svg>
+          Haz clic para elegir una imagen
+        </span>
+        <span id="imagen-pie" class="foto-pie" hidden>
+          <span id="imagen-archivo"></span><b>Cambiar imagen</b>
+        </span>
+      </label>
+      <input id="imagen" name="imagen" type="file" accept="image/jpeg,image/png,image/webp" class="solo-lectores">
+    </div>
+
+    <!-- Título -->
+    <div class="paso">
+      <label class="paso-titulo" for="titulo">Título</label>
+      <input id="titulo" name="titulo" type="text" maxlength="150" required placeholder="Ej: 5 lugares de tu casa donde se esconden los criaderos">
+    </div>
+
+    <!-- Descripción -->
+    <div class="paso">
+      <label class="paso-titulo" for="descripcion">Descripción corta</label>
+      <textarea id="descripcion" name="descripcion" rows="2" maxlength="300" required
+        placeholder="Se muestra en la lista del blog. Una o dos frases."></textarea>
+      <small class="suave contador"><span id="contador-desc">0</span>/300</small>
+    </div>
+
+    <!-- Contenido con formato -->
+    <div class="paso">
+      <span class="paso-titulo" id="t-contenido">Contenido</span>
+      <div class="editor">
+        <div class="editor-barra" role="toolbar" aria-label="Formato del texto" aria-controls="editor">
+          <button type="button" data-cmd="bold" title="Negrilla (Ctrl+B)" aria-label="Negrilla"><b>B</b></button>
+          <button type="button" data-cmd="italic" title="Cursiva (Ctrl+I)" aria-label="Cursiva"><i>I</i></button>
+          <button type="button" data-cmd="underline" title="Subrayado (Ctrl+U)" aria-label="Subrayado"><u>S</u></button>
+          <span class="editor-sep" aria-hidden="true"></span>
+          <button type="button" data-cmd="formatBlock" data-valor="h2" title="Título de sección" aria-label="Título de sección">T</button>
+          <button type="button" data-cmd="formatBlock" data-valor="blockquote" title="Cita" aria-label="Cita">❝</button>
+          <span class="editor-sep" aria-hidden="true"></span>
+          <button type="button" data-cmd="insertUnorderedList" title="Lista con viñetas" aria-label="Lista con viñetas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="7" r="1.3"/><circle cx="5" cy="12" r="1.3"/><circle cx="5" cy="17" r="1.3"/><path d="M9 7h11M9 12h11M9 17h11"/></svg>
+          </button>
+          <button type="button" data-cmd="insertOrderedList" title="Lista numerada" aria-label="Lista numerada">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7h10M10 12h10M10 17h10"/><path d="M4 5.5 5.5 5v4M4 9h3M4 14.2c.4-.7 2.8-.9 2.8.4 0 .9-2.8 1.8-2.8 2.9h3"/></svg>
+          </button>
+          <span class="editor-sep" aria-hidden="true"></span>
+          <button type="button" data-cmd="createLink" title="Insertar enlace" aria-label="Insertar enlace">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>
+          </button>
+          <button type="button" data-cmd="removeFormat" title="Quitar formato" aria-label="Quitar formato">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h12M12 5l-3 14M4 19 20 5"/></svg>
+          </button>
+        </div>
+        <div id="editor" class="editor-area blog-contenido" contenteditable="true" role="textbox" aria-multiline="true"
+             aria-labelledby="t-contenido" data-vacio="Escribe aquí el contenido. Usa la barra para dar formato."></div>
+      </div>
+      <div class="editor-enlace" id="editor-enlace" hidden>
+        <label for="enlace-url">Dirección del enlace</label>
+        <input id="enlace-url" type="url" placeholder="https://…">
+        <button type="button" class="boton secundario" id="enlace-ok">Insertar</button>
+        <button type="button" class="enlace" id="enlace-cancelar">Cancelar</button>
+      </div>
+    </div>
+
+    <p id="msg-blog" class="mensaje" role="alert" hidden></p>
+    <button type="submit" class="boton" id="publicar">Publicar</button>
+  </form>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/blog.js') }}"></script>
+{% set vivo_pasivo = true %}
+{% include "_vivo.html" %}
+{% endblock %}

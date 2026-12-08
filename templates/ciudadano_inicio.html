@@ -5,75 +5,29 @@
 {% endblock %}
 
 {% block contenido %}
+{% set nav = 'mapa' %}
 {% include "_barra.html" %}
-<main class="app app-ancha inicio">
-  <header class="encabezado encabezado-fila">
-    <div class="encabezado">
-      <h1>Mapa de riesgo</h1>
-      <p class="suave">Reportes en Tuluá · hola, {{ session.nombre.split()[0] }}</p>
-    </div>
-    <a class="boton solo-escritorio" href="{{ url_for('reportar') }}">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      &nbsp;Reportar un criadero
-    </a>
+<main class="app app-ancha pagina-mapa">
+  <header class="encabezado">
+    <h1>Mapa de riesgo</h1>
+    <p class="suave">Reportes en Tuluá · hola, {{ session.nombre.split()[0] }}</p>
   </header>
-
-  <section class="inicio-mapa" aria-label="Mapa">
 
   <div id="mapa" class="mapa" role="img" aria-label="Mapa de riesgo de Tuluá con los reportes ciudadanos"
        data-lat="{{ tulua.centro[0] }}" data-lng="{{ tulua.centro[1] }}"
-       data-url="{{ url_for('api_mapa') }}"></div>
+       data-url="{{ url_for('api_mapa') }}" data-barrios-url="{{ url_for('api_barrios') }}"></div>
   <ul class="leyenda" aria-label="Leyenda del mapa">
     <li><i class="punto alto"></i>Alto</li>
     <li><i class="punto medio"></i>Medio</li>
     <li><i class="punto bajo"></i>Bajo</li>
     <li><i class="punto resuelto"></i>Resuelto</li>
   </ul>
-  </section>
-
-  <section aria-labelledby="t-mis">
-    <h2 id="t-mis">Mis reportes</h2>
-    {% if mis_reportes %}
-    <ul class="lista-reportes">
-      {% for r in mis_reportes %}
-      <li>
-        <a class="fila-reporte" href="{{ url_for('detalle_reporte', reporte_id=r.id) }}">
-          <img class="miniatura" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="" loading="lazy" width="48" height="48">
-          <span class="fila-texto">
-            <strong>{{ r.descripcion }}</strong>
-            <small class="suave">{{ r.barrio or 'Tuluá' }} · {{ r.creado_en|hace }}</small>
-          </span>
-          <span class="fila-estado">
-            {% if r.ia_estado == 'pendiente' %}
-              <span class="etiqueta neutro">Analizando…</span>
-            {% elif r.nivel_riesgo %}
-              <span class="etiqueta {{ r.nivel_riesgo }}">{{ NIVELES[r.nivel_riesgo] }}</span>
-            {% endif %}
-            <small class="suave">{{ ESTADOS[r.estado] }}</small>
-          </span>
-        </a>
-      </li>
-      {% endfor %}
-    </ul>
-    {% else %}
-    <div class="vacio">
-      <p><strong>Aún no has enviado reportes.</strong></p>
-      <p class="suave">Si ves agua estancada, llantas o tanques destapados, repórtalo: ayuda a prevenir dengue, zika y chikungunya.</p>
-    </div>
-    {% endif %}
-  </section>
 </main>
-
-<div class="barra-accion solo-movil">
-  <a class="boton" href="{{ url_for('reportar') }}">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-    &nbsp;Reportar un criadero
-  </a>
-</div>
 {% endblock %}
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/barrios.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mapa.js') }}"></script>
 {% include "_vivo.html" %}
 {% endblock %}

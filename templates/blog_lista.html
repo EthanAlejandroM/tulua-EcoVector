@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Blog{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/blog.css') }}">
+{% endblock %}
+
+{% block contenido %}
+{% set nav = 'blog' %}
+{% include "_barra.html" %}
+<main class="app app-ancha blog">
+  <header class="encabezado encabezado-fila blog-cabeza">
+    <div class="encabezado">
+      <h1>Blog</h1>
+      <p class="suave">Consejos, noticias y campañas de Control de riesgo para prevenir el dengue en Tuluá.</p>
+    </div>
+    {% if session.rol == 'control_riesgo' %}
+    <a class="boton" href="{{ url_for('blog_nuevo') }}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      &nbsp;Crear blog
+    </a>
+    {% endif %}
+  </header>
+
+  {% if publicaciones %}
+  <ul class="blog-rejilla">
+    {% for p in publicaciones %}
+    <li>
+      <a class="blog-tarjeta" href="{{ url_for('blog_detalle', pub_id=p.id) }}">
+        {% if p.tiene_imagen %}
+        <img class="blog-portada" src="{{ url_for('blog_imagen', pub_id=p.id) }}" alt="" loading="lazy">
+        {% else %}
+        <span class="blog-portada blog-portada-vacia" aria-hidden="true">
+          <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="56" height="56">
+        </span>
+        {% endif %}
+        <span class="blog-tarjeta-texto">
+          <small class="blog-meta">{{ p.creado_en|hora }} · {{ p.autor }}</small>
+          <strong>{{ p.titulo }}</strong>
+          <span class="suave">{{ p.descripcion }}</span>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="vacio">
+    <p><strong>Todavía no hay publicaciones.</strong></p>
+    {% if session.rol == 'control_riesgo' %}
+    <p class="suave">Comparte la primera: un consejo para eliminar criaderos o una noticia de la campaña.</p>
+    {% else %}
+    <p class="suave">Pronto Control de riesgo compartirá aquí consejos y noticias.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% set vivo_pasivo = true %}
+{% include "_vivo.html" %}
+{% endblock %}

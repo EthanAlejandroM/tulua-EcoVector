@@ -5,9 +5,10 @@
 {% endblock %}
 
 {% block contenido %}
+{% set nav = 'mis_reportes' %}
 {% include "_barra.html" %}
 <main class="app app-media">
-  <a class="volver" href="{{ url_for('mapa') }}">← Volver al mapa</a>
+  <a class="volver" href="{{ url_for('mis_reportes') }}">← Volver a mis reportes</a>
 
   <header class="encabezado">
     <h1>Reportar un posible criadero</h1>

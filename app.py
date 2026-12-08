@@ -7,11 +7,13 @@ Flujo:
   * Para ser "Control de riesgo" el correo debe pertenecer a un dominio de
     la tabla dominios_autorizados Y estar verificado.
 """
+import json
 import os
 import re
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
+import click
 import firebase_admin
 from dotenv import load_dotenv
 from firebase_admin import auth, credentials
@@ -22,6 +24,7 @@ from psycopg2.extras import RealDictCursor
 load_dotenv()
 
 import fotos  # noqa: E402
+from blog_html import limpiar_html, texto_plano  # noqa: E402
 import ia  # noqa: E402  (lee OLLAMA_* del .env, por eso va después de load_dotenv)
 import sincronizacion  # noqa: E402  (espejo Postgres -> Firestore)
 from db import conexion  # noqa: E402  (después de cargar el .env)
@@ -199,7 +202,12 @@ def panel_control():
 def mapa():
     if session.get("rol") == "control_riesgo":
         return panel_control()
+    return render_template("ciudadano_inicio.html", tulua=TULUA)
 
+
+@app.get("/mis-reportes")
+@rol_requerido("ciudadano")
+def mis_reportes():
     with conexion() as con:
         with con.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
@@ -208,14 +216,12 @@ def mapa():
                        r.creado_en, b.nombre AS barrio
                 FROM reportes r LEFT JOIN barrios b ON b.id = r.barrio_id
                 WHERE r.usuario_id = %s
-                ORDER BY r.creado_en DESC LIMIT 20
+                ORDER BY r.creado_en DESC LIMIT 50
                 """,
                 (session["usuario_id"],),
             )
-            mis_reportes = cur.fetchall()
-    return render_template(
-        "ciudadano_inicio.html", mis_reportes=mis_reportes, tulua=TULUA
-    )
+            filas = cur.fetchall()
+    return render_template("ciudadano_mis_reportes.html", mis_reportes=filas)
 
 
 @app.get("/reportar")
@@ -491,6 +497,142 @@ def api_firebase_token():
 
 
 
+# ---------------------------------------------------------------------- blog
+# Publicaciones de Control de riesgo para orientar a la ciudadanía.
+# Se guardan en PostgreSQL (tabla "publicaciones", sql/05_blog.sql) y la imagen
+# principal en UPLOAD_DIR/blog, igual que las fotos de los reportes.
+BLOG_DIR = os.path.join(UPLOAD_DIR, "blog")
+
+
+@app.get("/blog")
+@login_requerido
+def blog():
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT p.id, p.titulo, p.descripcion, p.imagen IS NOT NULL AS tiene_imagen,
+                       p.creado_en, u.nombre AS autor
+                FROM publicaciones p JOIN usuarios u ON u.id = p.autor_id
+                ORDER BY p.creado_en DESC LIMIT 60
+                """
+            )
+            publicaciones = cur.fetchall()
+    return render_template("blog_lista.html", publicaciones=publicaciones)
+
+
+@app.get("/blog/<int:pub_id>")
+@login_requerido
+def blog_detalle(pub_id):
+    with conexion() as con:
+        with con.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                """
+                SELECT p.id, p.titulo, p.descripcion, p.contenido, p.imagen IS NOT NULL AS tiene_imagen,
+                       p.creado_en, u.nombre AS autor
+                FROM publicaciones p JOIN usuarios u ON u.id = p.autor_id
+                WHERE p.id = %s
+                """,
+                (pub_id,),
+            )
+            pub = cur.fetchone()
+    if not pub:
+        abort(404)
+    return render_template("blog_detalle.html", p=pub)
+
+
+@app.get("/blog/nuevo")
+@rol_requerido("control_riesgo")
+def blog_nuevo():
+    return render_template("blog_nuevo.html")
+
+
+@app.get("/blog/imagen/<int:pub_id>")
+@login_requerido
+def blog_imagen(pub_id):
+    with conexion() as con:
+        with con.cursor() as cur:
+            cur.execute("SELECT imagen FROM publicaciones WHERE id = %s", (pub_id,))
+            fila = cur.fetchone()
+    if not fila or not fila[0]:
+        abort(404)
+    resp = send_from_directory(BLOG_DIR, fila[0], mimetype="image/jpeg")
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    return resp
+
+
+def _peticion_propia():
+    """El formulario se envía con fetch y esta cabecera; otro sitio no puede ponerla
+    sin permiso del navegador (CORS), así se evita que publiquen a nombre de alguien."""
+    return request.headers.get("X-Requested-With") == "fetch"
+
+
+@app.post("/api/blog")
+@rol_requerido("control_riesgo")
+def api_crear_publicacion():
+    if not _peticion_propia():
+        abort(400)
+    titulo_pub = " ".join((request.form.get("titulo") or "").split())
+    descripcion = " ".join((request.form.get("descripcion") or "").split())
+    contenido = limpiar_html(request.form.get("contenido") or "")
+
+    if not 5 <= len(titulo_pub) <= 150:
+        return error("El título debe tener entre 5 y 150 caracteres.", 400)
+    if not 10 <= len(descripcion) <= 300:
+        return error("La descripción debe tener entre 10 y 300 caracteres.", 400)
+    if len(texto_plano(contenido)) < 20:
+        return error("Escribe el contenido de la publicación (mínimo 20 caracteres).", 400)
+    if len(contenido) > 100_000:
+        return error("El contenido es demasiado largo.", 400)
+
+    imagen = None
+    archivo = request.files.get("imagen")
+    if archivo and archivo.filename:
+        try:
+            imagen = fotos.guardar_foto(archivo, BLOG_DIR)
+        except fotos.FotoInvalida as e:
+            return error(str(e), 400)
+
+    try:
+        with conexion() as con:
+            with con.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO publicaciones (autor_id, titulo, descripcion, contenido, imagen)
+                    VALUES (%s, %s, %s, %s, %s) RETURNING id
+                    """,
+                    (session["usuario_id"], titulo_pub, descripcion, contenido, imagen),
+                )
+                pub_id = cur.fetchone()[0]
+    except Exception:
+        if imagen:  # no dejar la imagen huérfana si falla la base de datos
+            try:
+                os.remove(os.path.join(BLOG_DIR, imagen))
+            except OSError:
+                pass
+        raise
+    return jsonify(ok=True, destino=url_for("blog_detalle", pub_id=pub_id))
+
+
+@app.post("/api/blog/<int:pub_id>/eliminar")
+@rol_requerido("control_riesgo")
+def api_eliminar_publicacion(pub_id):
+    if not _peticion_propia():
+        abort(400)
+    with conexion() as con:
+        with con.cursor() as cur:
+            cur.execute("DELETE FROM publicaciones WHERE id = %s RETURNING imagen", (pub_id,))
+            fila = cur.fetchone()
+    if not fila:
+        return error("La publicación no existe.", 404)
+    if fila[0]:
+        try:
+            os.remove(os.path.join(BLOG_DIR, fila[0]))
+        except OSError:
+            pass
+    return jsonify(ok=True, destino=url_for("blog"))
+
+
 @app.post("/salir")
 def salir():
     session.clear()
@@ -581,8 +723,20 @@ def api_sesion():
         return error("Falta el token de sesión.", 400)
 
     try:
-        decodificado = auth.verify_id_token(token, check_revoked=True)
-    except Exception:
+        # clock_skew_seconds: tolera que el reloj del computador esté unos
+        # segundos atrasado respecto a Google. Sin esto, un token recién
+        # emitido se rechaza con "Token used too early" (pasa mucho en Windows).
+        decodificado = auth.verify_id_token(
+            token, check_revoked=True, clock_skew_seconds=60
+        )
+    except auth.RevokedIdTokenError:
+        return error("Tu sesión fue cerrada. Ingresa de nuevo.", 401)
+    except auth.CertificateFetchError:
+        app.logger.exception("No se pudieron descargar los certificados de Firebase")
+        return error("No hay conexión con Firebase. Revisa tu internet e intenta de nuevo.", 503)
+    except Exception as e:
+        # Mostrar la causa real en la consola de Flask para poder depurar
+        app.logger.warning("verify_id_token falló: %s: %s", type(e).__name__, e)
         return error("Sesión inválida. Intenta ingresar de nuevo.", 401)
 
     with conexion() as con:
@@ -760,6 +914,39 @@ def api_barrio():
     return jsonify(ok=True, barrio=fila[0] if fila else None, en_tulua=en_tulua(lat, lng))
 
 
+@app.get("/api/barrios")
+@login_requerido
+def api_barrios():
+    """Polígonos de los barrios (GeoJSON) para dibujar la división en los mapas."""
+    with conexion() as con:
+        with con.cursor() as cur:
+            cur.execute(
+                """
+                SELECT b.id, b.nombre,
+                       ST_AsGeoJSON(ST_SimplifyPreserveTopology(b.geom, 0.00002), 6) AS geo,
+                       (SELECT count(*) FROM reportes r
+                         WHERE r.barrio_id = b.id AND r.estado <> 'resuelto') AS abiertos
+                FROM barrios b
+                WHERE b.geom IS NOT NULL
+                ORDER BY b.nombre
+                """
+            )
+            filas = cur.fetchall()
+    es_control = session.get("rol") == "control_riesgo"
+    return jsonify(
+        type="FeatureCollection",
+        features=[
+            {
+                "type": "Feature",
+                "geometry": json.loads(geo),
+                # El ciudadano solo ve el nombre; Control de riesgo también los reportes abiertos
+                "properties": {"id": i, "nombre": n, **({"abiertos": a} if es_control else {})},
+            }
+            for i, n, geo, a in filas
+        ],
+    )
+
+
 @app.cli.command("reanalizar")
 def reanalizar():
     """Vuelve a analizar los reportes pendientes o con error (p. ej. si Ollama estaba apagado).
@@ -786,6 +973,66 @@ def sincronizar():
     """
     copiados, eliminados = sincronizacion.sincronizar_todo()
     print(f"Listo: {copiados} reportes copiados, {eliminados} eliminados de Firestore.")
+
+
+CAMPOS_NOMBRE = ("nombre", "NOMBRE", "barrio", "BARRIO", "NOM_BARRIO", "NOMBRE_BAR", "name", "Name", "NOMBARRIO")
+
+
+@app.cli.command("cargar-barrios")
+@click.argument("archivo", type=click.Path(exists=True, dir_okay=False))
+@click.option("--campo", default=None, help="Propiedad con el nombre del barrio (se detecta sola si se omite).")
+@click.option("--srid", default=4326, show_default=True,
+              help="Sistema de coordenadas del archivo. 4326 = WGS84; 9377 = MAGNA-SIRGAS Origen Nacional; 3115 = Bogotá-Oeste.")
+def cargar_barrios(archivo, campo, srid):
+    """Carga (o actualiza) los polígonos de barrios desde un archivo GeoJSON.
+
+    Uso:  flask --app app cargar-barrios barrios_tulua.geojson
+    Si el barrio ya existe (mismo nombre) se reemplaza su polígono.
+    Al final asigna el barrio a los reportes que aún no lo tienen.
+    """
+    with open(archivo, encoding="utf-8") as f:
+        datos = json.load(f)
+    features = datos.get("features") if datos.get("type") == "FeatureCollection" else [datos]
+    if not features:
+        raise click.ClickException("El archivo no tiene polígonos (features).")
+
+    props0 = features[0].get("properties") or {}
+    campo = campo or next((c for c in CAMPOS_NOMBRE if c in props0), None)
+    if not campo:
+        raise click.ClickException(
+            f"No encontré el campo con el nombre del barrio. Campos disponibles: {', '.join(props0)}. "
+            "Indícalo con --campo NOMBRE_DEL_CAMPO."
+        )
+
+    cargados, omitidos = 0, 0
+    with conexion() as con:
+        with con.cursor() as cur:
+            for ft in features:
+                geom = ft.get("geometry")
+                nombre = " ".join(str((ft.get("properties") or {}).get(campo) or "").split()).title()
+                if not geom or geom.get("type") not in ("Polygon", "MultiPolygon") or not nombre:
+                    omitidos += 1
+                    continue
+                cur.execute(
+                    """
+                    INSERT INTO barrios (nombre, geom)
+                    VALUES (%(n)s, ST_Multi(ST_CollectionExtract(ST_MakeValid(
+                              ST_Transform(ST_SetSRID(ST_Force2D(ST_GeomFromGeoJSON(%(g)s)), %(srid)s), 4326)), 3)))
+                    ON CONFLICT (nombre) DO UPDATE SET geom = EXCLUDED.geom
+                    """,
+                    {"n": nombre[:120], "g": json.dumps(geom), "srid": srid},
+                )
+                cargados += 1
+            cur.execute(
+                """
+                UPDATE reportes r SET barrio_id = b.id
+                FROM barrios b
+                WHERE r.barrio_id IS NULL AND ST_Contains(b.geom, r.geom)
+                """
+            )
+            asignados = cur.rowcount
+    click.echo(f"Listo: {cargados} barrios cargados, {omitidos} omitidos, {asignados} reportes con barrio asignado.")
+    click.echo("Si usas Firestore, ejecuta después: flask --app app sincronizar")
 
 
 if __name__ == "__main__":
