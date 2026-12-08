@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block titulo %}Mis reportes{% endblock %}
+
+{% block contenido %}
+{% set nav = 'mis_reportes' %}
+{% include "_barra.html" %}
+<main class="app app-media">
+  <header class="encabezado encabezado-fila mis-reportes-cabeza">
+    <div class="encabezado">
+      <h1>Mis reportes</h1>
+      <p class="suave">Sigue el estado de los criaderos que has reportado.</p>
+    </div>
+    <a class="boton solo-escritorio" href="{{ url_for('reportar') }}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      &nbsp;Reportar un criadero
+    </a>
+  </header>
+
+  <section aria-label="Lista de mis reportes" data-vivo="mis-reportes">
+    {% if mis_reportes %}
+    <ul class="lista-reportes">
+      {% for r in mis_reportes %}
+      <li>
+        <a class="fila-reporte" href="{{ url_for('detalle_reporte', reporte_id=r.id) }}">
+          <img class="miniatura" src="{{ url_for('foto_reporte', reporte_id=r.id) }}" alt="" loading="lazy" width="48" height="48">
+          <span class="fila-texto">
+            <strong>{{ r.descripcion }}</strong>
+            <small class="suave">{{ r.barrio or 'Tuluá' }} · {{ r.creado_en|hace }}</small>
+          </span>
+          <span class="fila-estado">
+            {% if r.ia_estado == 'pendiente' %}
+              <span class="etiqueta neutro">Analizando…</span>
+            {% elif r.nivel_riesgo %}
+              <span class="etiqueta {{ r.nivel_riesgo }}">{{ NIVELES[r.nivel_riesgo] }}</span>
+            {% endif %}
+            <small class="suave">{{ ESTADOS[r.estado] }}</small>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <div class="vacio">
+      <p><strong>Aún no has enviado reportes.</strong></p>
+      <p class="suave">Si ves agua estancada, llantas o tanques destapados, repórtalo: ayuda a prevenir dengue, zika y chikungunya.</p>
+    </div>
+    {% endif %}
+  </section>
+</main>
+
+<div class="barra-accion solo-movil">
+  <a class="boton" href="{{ url_for('reportar') }}">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    &nbsp;Reportar un criadero
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "_vivo.html" %}
+{% endblock %}

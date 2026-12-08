@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block titulo %}{{ p.titulo }}{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/blog.css') }}">
+{% endblock %}
+
+{% block contenido %}
+{% set nav = 'blog' %}
+{% include "_barra.html" %}
+<main class="app blog-articulo">
+  <a class="volver" href="{{ url_for('blog') }}">← Volver al blog</a>
+
+  <article>
+    <header class="blog-articulo-cabeza">
+      <small class="blog-meta">{{ p.creado_en|hora }} · por {{ p.autor }}</small>
+      <h1>{{ p.titulo }}</h1>
+      <p class="blog-entradilla">{{ p.descripcion }}</p>
+    </header>
+    {% if p.tiene_imagen %}
+    <img class="blog-imagen" src="{{ url_for('blog_imagen', pub_id=p.id) }}" alt="">
+    {% endif %}
+    {# El contenido ya viene limpio desde el servidor (blog_html.limpiar_html) #}
+    <div class="blog-contenido">{{ p.contenido|safe }}</div>
+  </article>
+
+  {% if session.rol == 'control_riesgo' %}
+  <div class="blog-acciones">
+    <p id="msg-eliminar" class="mensaje" role="alert" hidden></p>
+    <button type="button" class="boton secundario peligro" id="eliminar"
+            data-url="{{ url_for('api_eliminar_publicacion', pub_id=p.id) }}">Eliminar publicación</button>
+  </div>
+  {% endif %}
+</main>
+{% endblock %}
+
+{% block scripts %}
+{% if session.rol == 'control_riesgo' %}
+<script src="{{ url_for('static', filename='js/blog.js') }}"></script>
+{% endif %}
+{% set vivo_pasivo = true %}
+{% include "_vivo.html" %}
+{% endblock %}

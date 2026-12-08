@@ -1,68 +1,96 @@
 {% extends "base.html" %}
 {% block titulo %}Ingreso{% endblock %}
+{% block cabeza %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/acceso.css') }}">
+{% endblock %}
 {% block contenido %}
-<main class="login">
-  <div class="marca">
-    <span class="logo" aria-hidden="true">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-    </span>
-    <span class="nombre-marca">TuluaEco-Vector</span>
+<main class="acceso" id="acceso" data-vista="ingresar">
+
+  <!-- Video decorativo: a la izquierda al ingresar, a la derecha al registrarse -->
+  <div class="acceso-video" aria-hidden="true">
+    <video id="video-acceso" autoplay muted loop playsinline preload="auto"
+           poster="{{ url_for('static', filename='img/login-poster.jpg') }}">
+      <source src="{{ url_for('static', filename='video/login.mp4') }}" type="video/mp4">
+    </video>
+    <div class="acceso-velo"></div>
+    <p class="acceso-lema">Reporta criaderos y consulta el mapa de riesgo de Tuluá.</p>
   </div>
 
-  <h1>Cuidemos Tuluá de los mosquitos</h1>
-  <p class="suave">Reporta posibles criaderos y consulta el mapa de riesgo de tu ciudad.</p>
+  <section class="acceso-panel">
+    <img class="acceso-logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="TuluaEco-Vector" width="64" height="64">
 
-  <div class="pestanas" role="tablist">
-    <button type="button" role="tab" id="tab-ingresar" aria-selected="true" aria-controls="form-ingresar">Ingresar</button>
-    <button type="button" role="tab" id="tab-registro" aria-selected="false" aria-controls="form-registro">Crear cuenta</button>
-  </div>
+    <!-- INGRESAR -->
+    <form id="form-ingresar" class="formulario acceso-form" novalidate aria-labelledby="t-ingresar">
+      <header class="acceso-titulo">
+        <h1 id="t-ingresar">Inicia sesión</h1>
+        <p>Cuidemos Tuluá de los mosquitos</p>
+      </header>
 
-  <!-- INGRESAR -->
-  <form id="form-ingresar" class="formulario" novalidate>
-    <label for="ing-correo">Correo electrónico</label>
-    <input id="ing-correo" type="email" autocomplete="email" required>
+      <label for="ing-correo">Correo electrónico:</label>
+      <input id="ing-correo" type="email" autocomplete="email" required>
 
-    <label for="ing-clave">Contraseña</label>
-    <input id="ing-clave" type="password" autocomplete="current-password" required>
+      <label for="ing-clave">Contraseña:</label>
+      <input id="ing-clave" type="password" autocomplete="current-password" required>
 
-    <p id="msg-ingresar" class="mensaje" role="alert" hidden></p>
-    <button type="button" id="reenviar" class="boton secundario" hidden>Reenviar correo de verificación</button>
-    <button type="submit" class="boton">Ingresar</button>
-  </form>
+      <p id="msg-ingresar" class="mensaje" role="alert" hidden></p>
+      <button type="button" id="reenviar" class="boton secundario" hidden>Reenviar correo de verificación</button>
+      <button type="submit" class="boton">Ingresar</button>
 
-  <!-- REGISTRO -->
-  <form id="form-registro" class="formulario" novalidate hidden>
-    <label for="reg-nombre">Nombre completo</label>
-    <input id="reg-nombre" type="text" autocomplete="name" required>
+      <p class="acceso-cambio">¿No tienes cuenta?
+        <button type="button" id="tab-registro" class="enlace" aria-controls="form-registro">Regístrate</button>
+      </p>
+    </form>
 
-    <label for="reg-correo">Correo electrónico</label>
-    <input id="reg-correo" type="email" autocomplete="email" required>
+    <!-- REGISTRO -->
+    <form id="form-registro" class="formulario acceso-form" novalidate hidden aria-labelledby="t-registro">
+      <header class="acceso-titulo">
+        <h1 id="t-registro">Regístrate</h1>
+        <p>Cuidemos Tuluá de los mosquitos</p>
+      </header>
 
-    <label for="reg-clave">Contraseña (mínimo 6 caracteres)</label>
-    <input id="reg-clave" type="password" autocomplete="new-password" minlength="6" required>
+      <label for="reg-nombre">Nombre completo:</label>
+      <input id="reg-nombre" type="text" autocomplete="name" required>
 
-    <fieldset class="roles">
-      <legend>¿Cuál es tu rol?</legend>
-      <label class="rol">
-        <input type="radio" name="rol" value="ciudadano" checked>
-        <span><strong>Ciudadano</strong><small>Consulta el mapa y reporta criaderos.</small></span>
-      </label>
-      <label class="rol">
-        <input type="radio" name="rol" value="control_riesgo">
-        <span><strong>Control de riesgo</strong><small>Consulta el mapa y gestiona los reportes.</small></span>
-      </label>
-    </fieldset>
+      <label for="reg-correo">Correo electrónico:</label>
+      <input id="reg-correo" type="email" autocomplete="email" required>
 
-    <p id="aviso-control" class="mensaje info" hidden>
+      <label for="reg-clave">Contraseña (mínimo 6 caracteres):</label>
+      <input id="reg-clave" type="password" autocomplete="new-password" minlength="6" required>
+
+      <fieldset class="acceso-roles">
+        <legend>¿Cuál es tu rol?</legend>
+        <label class="acceso-rol">
+          <input type="radio" name="rol" value="ciudadano" checked>
+          <span>Ciudadano</span>
+        </label>
+        <label class="acceso-rol">
+          <input type="radio" name="rol" value="control_riesgo">
+          <span>Control de riesgo</span>
+        </label>
+      </fieldset>
+
+      <p id="aviso-control" class="mensaje info" hidden>
         Para registrarte como Control de riesgo puedes utilizar cualquier correo electrónico.
         Deberás verificarlo antes de poder ingresar a la plataforma.
-    </p>
+      </p>
 
-    <p id="msg-registro" class="mensaje" role="alert" hidden></p>
-    <button type="submit" class="boton">Crear cuenta</button>
-  </form>
+      <p id="msg-registro" class="mensaje" role="alert" hidden></p>
+      <button type="submit" class="boton">Crear cuenta</button>
+
+      <p class="acceso-cambio">¿Ya tienes cuenta?
+        <button type="button" id="tab-ingresar" class="enlace" aria-controls="form-ingresar">Inicia sesión</button>
+      </p>
+    </form>
+  </section>
 </main>
 
+<script>
+  // Respeta a quien pidió menos movimiento en su sistema: deja el video quieto.
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const v = document.getElementById("video-acceso");
+    v.removeAttribute("autoplay"); v.pause();
+  }
+</script>
 <script>window.FIREBASE_CONFIG = {{ firebase_config|tojson }};</script>
 <script type="module" src="{{ url_for('static', filename='js/auth.js') }}"></script>
 {% endblock %}

@@ -14,6 +14,7 @@
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(mapa);
+  window.capaBarrios?.(mapa, el.dataset.barriosUrl);
 
   let items = [];          // { estado, capas: [aura?, marca] }
   let filtro = "todos";

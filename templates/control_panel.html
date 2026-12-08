@@ -30,7 +30,7 @@
         </div>
       </div>
       <div id="mapa-panel" class="mapa grande-panel" role="img" aria-label="Mapa de riesgo de Tuluá con todos los reportes"
-           data-lat="{{ tulua.centro[0] }}" data-lng="{{ tulua.centro[1] }}" data-url="{{ url_for('api_mapa') }}"></div>
+           data-lat="{{ tulua.centro[0] }}" data-lng="{{ tulua.centro[1] }}" data-url="{{ url_for('api_mapa') }}" data-barrios-url="{{ url_for('api_barrios') }}"></div>
       <ul class="leyenda" aria-label="Leyenda del mapa">
         <li><i class="punto alto"></i>Riesgo alto</li>
         <li><i class="punto medio"></i>Riesgo medio</li>
@@ -89,6 +89,7 @@
 
 {% block scripts %}
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/barrios.js') }}"></script>
 <script src="{{ url_for('static', filename='js/panel.js') }}"></script>
 {% include "_vivo.html" %}
 {% endblock %}

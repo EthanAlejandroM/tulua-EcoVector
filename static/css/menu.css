@@ -1,0 +1,128 @@
+/* =====================================================================
+   Menú lateral de navegación (templates/_barra.html)
+   Computador: fijo a la izquierda; abierto = íconos + texto, cerrado = solo íconos.
+   Celular: barra superior con botón que abre el menú como cajón.
+   ===================================================================== */
+:root {
+  --menu-borde: #2c7b47;
+  --menu-activo: #85b184;
+  --menu-rojo: #c61b27;
+  --menu-ancho: 248px;
+  --menu-ancho-cerrado: 80px;
+}
+
+/* La página deja espacio para el menú */
+body:has(.menu) { padding-left: var(--menu-ancho); }
+html.menu-cerrado body:has(.menu) { padding-left: var(--menu-ancho-cerrado); }
+html.menu-animando body:has(.menu) { transition: padding-left .28s ease; }
+@media (min-width: 768px) {
+  body:has(.menu) .barra-accion { left: var(--menu-ancho); }
+  html.menu-cerrado body:has(.menu) .barra-accion { left: var(--menu-ancho-cerrado); }
+}
+
+.menu {
+  position: fixed; inset: 0 auto 0 0; z-index: 900; width: var(--menu-ancho);
+  display: flex; flex-direction: column; gap: 8px; padding: 20px 14px 16px;
+  background: #fff; border-right: 2px solid var(--menu-borde);
+  transition: width .28s ease, transform .28s ease;
+}
+html.menu-cerrado .menu { width: var(--menu-ancho-cerrado); }
+
+/* Cabeza: logo + EcoVector + Tuluá */
+.menu-cabeza { position: relative; padding: 0 2px 14px; margin-bottom: 6px; border-bottom: 1px solid var(--linea); }
+.menu-marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--tinta); min-width: 0; }
+.menu-marca img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.menu-marca-texto { display: flex; flex-direction: column; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+.menu-marca-texto strong { font-family: "Space Grotesk", sans-serif; font-size: 21px; font-weight: 700; color: var(--menu-borde); }
+.menu-marca-texto small { font-size: 14px; font-weight: 600; color: var(--menu-rojo); letter-spacing: .02em; }
+
+/* Botón redondo sobre el borde para plegar/desplegar */
+.menu-plegar {
+  position: absolute; top: 10px; right: -30px; width: 30px; height: 30px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--menu-borde); border-radius: 50%; background: #fff; color: var(--menu-borde); cursor: pointer;
+  box-shadow: 0 2px 6px rgba(18, 38, 31, .12);
+}
+.menu-plegar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .28s ease; }
+html.menu-cerrado .menu-plegar svg { transform: rotate(180deg); }
+.menu-plegar:hover { background: #EEF5EF; }
+
+/* Enlaces */
+.menu-nav { flex: 1; overflow-y: auto; overflow-x: hidden; }
+.menu-nav ul { list-style: none; margin: 0; padding: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.menu-item {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 0 14px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--tinta);
+  font: inherit; font-size: 15px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer;
+  white-space: nowrap; overflow: hidden; transition: background .15s, box-shadow .15s;
+}
+.menu-icono { width: 24px; height: 24px; flex: none; fill: none; stroke: var(--menu-borde); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.menu-item:hover { background: #EEF5EF; }
+.menu-item.activo { background: var(--menu-activo); color: #0F2A1B; font-weight: 600; box-shadow: 0 6px 12px -4px rgba(44, 123, 71, .45); }
+.menu-item.activo .menu-icono { stroke: #164a2a; }
+.menu-item:focus-visible, .menu-plegar:focus-visible, .menu-abrir:focus-visible { outline: 3px solid #7FB8A4; outline-offset: 2px; }
+
+/* Pie: usuario y cerrar sesión */
+.menu-pie { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--linea); }
+.menu-pie form { margin: 0; }
+.menu-usuario { display: flex; align-items: center; gap: 12px; padding: 6px 10px; min-width: 0; }
+.menu-avatar { width: 32px; height: 32px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--verde-claro); color: var(--verde-oscuro); font-weight: 700; font-size: 14px; margin-left: 2px; }
+.menu-usuario-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.menu-usuario-texto strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-usuario-texto small { font-size: 12px; color: var(--suave); }
+.menu-salir { color: var(--menu-rojo); }
+.menu-salir .menu-icono { stroke: var(--menu-rojo); }
+.menu-salir:hover { background: #FBEAEA; }
+
+/* Menú cerrado: solo íconos */
+.menu-texto, .menu-marca-texto { transition: opacity .2s ease; }
+html.menu-cerrado .menu .menu-texto,
+html.menu-cerrado .menu .menu-marca-texto { opacity: 0; width: 0; pointer-events: none; }
+html.menu-cerrado .menu .menu-item { padding: 0 14px; gap: 0; }
+html.menu-cerrado .menu .menu-usuario { padding: 6px 10px; gap: 0; }
+html.menu-cerrado .menu .menu-marca { justify-content: flex-start; padding-left: 4px; }
+
+/* La barra superior y el velo solo existen en celular */
+.menu-movil, .menu-velo { display: none; }
+
+/* ---------------------------------------------------------------- celular */
+@media (max-width: 767px) {
+  body:has(.menu), html.menu-cerrado body:has(.menu) { padding-left: 0; padding-top: 60px; }
+  .menu-movil {
+    display: flex; align-items: center; gap: 10px; position: fixed; inset: 0 0 auto 0; height: 60px; z-index: 800;
+    padding: 0 12px; background: #fff; border-bottom: 2px solid var(--menu-borde);
+  }
+  .menu-movil .menu-marca img { width: 34px; height: 34px; }
+  .menu-movil .menu-marca-texto strong { font-size: 18px; }
+  .menu-movil .menu-marca-texto small { font-size: 12px; }
+  .menu-abrir { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--menu-borde); cursor: pointer; }
+  .menu-abrir svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+  /* El cajón siempre se muestra completo (con texto) */
+  .menu, html.menu-cerrado .menu { width: min(280px, 84vw); transform: translateX(-105%); }
+  html.menu-abierto .menu { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, .2); }
+  html.menu-cerrado .menu .menu-texto, html.menu-cerrado .menu .menu-marca-texto { opacity: 1; width: auto; pointer-events: auto; }
+  html.menu-cerrado .menu .menu-item { gap: 14px; }
+  html.menu-cerrado .menu .menu-usuario { gap: 12px; }
+  .menu-plegar { display: none; }
+  .menu-velo:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 850; background: rgba(15, 42, 27, .35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu, .menu-texto, .menu-marca-texto, .menu-plegar svg, html.menu-animando body:has(.menu) { transition: none; }
+}
+
+/* ------------------------------------------------ páginas que estrenan el menú */
+.pagina-mapa { gap: 12px; }
+.pagina-mapa .mapa { height: calc(100vh - 230px); min-height: 340px; }
+.pagina-mapa .leyenda { margin: 0; }
+@media (min-width: 1024px) {
+  .mis-reportes-cabeza { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .mis-reportes-cabeza .boton { flex: none; }
+  .pagina-mapa .mapa { height: calc(100vh - 200px); }
+}
+
+/* Tooltip de los barrios en los mapas */
+.leaflet-tooltip.tip-barrio { font: 13px/1.35 Inter, system-ui, sans-serif; color: var(--tinta); border: 1px solid #2c7b47; border-radius: 10px; padding: 6px 10px; box-shadow: 0 4px 12px rgba(18, 38, 31, .15); }
+.leaflet-tooltip.tip-barrio strong { color: #2c7b47; }
+.leaflet-control-layers { border-radius: 12px !important; font: 13px Inter, system-ui, sans-serif; }

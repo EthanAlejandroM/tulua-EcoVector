@@ -1,21 +1,72 @@
+{# Menú de navegación lateral (todas las páginas con sesión).
+   Cada página indica en qué sección está con {% set nav = 'mapa' %} antes del include. #}
 {% set es_control = session.rol == 'control_riesgo' %}
-<header class="barra {{ 'con-nav' if es_control }}">
-  <a class="marca marca-enlace" href="{{ url_for('mapa') }}" aria-label="TuluaEco-Vector, ir al inicio">
-    <span class="logo" aria-hidden="true">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z"/><circle cx="12" cy="11" r="2"/></svg>
-    </span>
-    <span class="nombre-marca">TuluaEco-Vector</span>
+<script>
+  // Aplica el estado guardado (abierto/cerrado) antes de pintar, para que no "salte".
+  if (localStorage.getItem("menu") === "cerrado") document.documentElement.classList.add("menu-cerrado");
+</script>
+
+{% macro item(destino, clave, texto, icono, actual) -%}
+<li>
+  <a class="menu-item {{ 'activo' if actual == clave }}" href="{{ destino }}" title="{{ texto }}"
+     {%- if actual == clave %} aria-current="page"{% endif %}>
+    {{ icono|safe }}<span class="menu-texto">{{ texto }}</span>
   </a>
-  {% if es_control %}
-  <nav class="nav-control" aria-label="Secciones">
-    <a href="{{ url_for('mapa') }}" class="{{ 'activo' if nav == 'mapa' }}"{% if nav == 'mapa' %} aria-current="page"{% endif %}>Mapa de riesgo</a>
-    <a href="{{ url_for('lista_reportes') }}" class="{{ 'activo' if nav == 'reportes' }}"{% if nav == 'reportes' %} aria-current="page"{% endif %}>Reportes</a>
+</li>
+{%- endmacro %}
+{% set ico_mapa %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.2v13.6l6-2.2 6 2.2 6-2.2V3.8l-6 2.2z"/><path d="M9 4v13.6M15 6.2v13.6"/></svg>{% endset %}
+{% set ico_docs %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6.5L20 7.5V17a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3v5h5"/><path d="M4.5 7v13a1 1 0 0 0 1 1H16"/></svg>{% endset %}
+{% set ico_blog %}<svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v14a1 1 0 0 0 1 1H6a2 2 0 0 1-2-2z"/><path d="M16 9h3a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2h-1"/><path d="M7.5 8h5M7.5 11.5h5M7.5 15h3"/></svg>{% endset %}
+
+<!-- Barra superior (solo celular): abre el menú -->
+<header class="menu-movil">
+  <button type="button" class="menu-abrir" id="menu-abrir" aria-controls="menu" aria-expanded="false" aria-label="Abrir menú">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a class="menu-marca" href="{{ url_for('mapa') }}">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="34" height="34">
+    <span class="menu-marca-texto"><strong>EcoVector</strong><small>Tuluá</small></span>
+  </a>
+</header>
+<div class="menu-velo" id="menu-velo" hidden></div>
+
+<aside class="menu" id="menu" aria-label="Menú principal">
+  <div class="menu-cabeza">
+    <a class="menu-marca" href="{{ url_for('mapa') }}" title="EcoVector · Tuluá">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="44" height="44">
+      <span class="menu-marca-texto"><strong>EcoVector</strong><small>Tuluá</small></span>
+    </a>
+    <button type="button" class="menu-plegar" id="menu-plegar" aria-controls="menu" aria-expanded="true" aria-label="Contraer menú">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>
+    </button>
+  </div>
+
+  <nav class="menu-nav" aria-label="Secciones">
+    <ul>
+      {{ item(url_for('mapa'), 'mapa', 'Mapa', ico_mapa, nav) }}
+      {% if es_control %}
+      {{ item(url_for('lista_reportes'), 'reportes', 'Reportes', ico_docs, nav) }}
+      {% else %}
+      {{ item(url_for('mis_reportes'), 'mis_reportes', 'Mis reportes', ico_docs, nav) }}
+      {% endif %}
+      {{ item(url_for('blog'), 'blog', 'Blog', ico_blog, nav) }}
+    </ul>
   </nav>
-  {% endif %}
-  <div class="barra-derecha">
-    <span class="chip">{{ 'Control de riesgo' if es_control else 'Ciudadano' }}</span>
+
+  <div class="menu-pie">
+    <div class="menu-usuario" title="{{ session.nombre }} · {{ 'Control de riesgo' if es_control else 'Ciudadano' }}">
+      <span class="menu-avatar" aria-hidden="true">{{ (session.nombre or '?')[:1]|upper }}</span>
+      <span class="menu-texto menu-usuario-texto">
+        <strong>{{ session.nombre }}</strong>
+        <small>{{ 'Control de riesgo' if es_control else 'Ciudadano' }}</small>
+      </span>
+    </div>
     <form method="post" action="{{ url_for('salir') }}">
-      <button type="submit" class="enlace">Cerrar sesión</button>
+      <button type="submit" class="menu-item menu-salir" title="Cerrar sesión">
+        <svg class="menu-icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M9.5 8 5.5 12l4 4"/><path d="M5.5 12H15"/></svg>
+        <span class="menu-texto">Cerrar sesión</span>
+      </button>
     </form>
   </div>
-</header>
+</aside>
+<script src="{{ url_for('static', filename='js/menu.js') }}" defer></script>
