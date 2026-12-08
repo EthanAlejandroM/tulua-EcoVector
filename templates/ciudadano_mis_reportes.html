@@ -3,11 +3,18 @@
 
 {% block contenido %}
 {% set nav = 'mis_reportes' %}
+{% set titulo_pagina = 'Mis reportes' %}
 {% include "_barra.html" %}
 <main class="app app-media">
+  <section class="banner banner-hojas" aria-label="Por qué reportar">
+    <div class="banner-texto">
+      <strong>Cada reporte cuenta</strong>
+      <p>El mosquito del dengue puede pasar de huevo a adulto en cerca de una semana dentro del agua estancada. Reportar a tiempo corta el ciclo.</p>
+    </div>
+  </section>
+
   <header class="encabezado encabezado-fila mis-reportes-cabeza">
     <div class="encabezado">
-      <h1>Mis reportes</h1>
       <p class="suave">Sigue el estado de los criaderos que has reportado.</p>
     </div>
     <a class="boton solo-escritorio" href="{{ url_for('reportar') }}">
@@ -15,6 +22,14 @@
       &nbsp;Reportar un criadero
     </a>
   </header>
+
+  {% if mis_reportes %}
+  <div class="exportar" role="group" aria-label="Exportar mis reportes">
+    <span class="suave">Descargar mis reportes:</span>
+    <a class="boton-exportar" href="{{ url_for('exportar_mis_reportes', formato='excel') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="m9.5 12 4 5m0-5-4 5"/></svg>Excel</a>
+    <a class="boton-exportar" href="{{ url_for('exportar_mis_reportes', formato='pdf') }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><path d="M9 17v-4h1.5a1.3 1.3 0 0 1 0 2.6H9M14 13v4"/></svg>PDF</a>
+  </div>
+  {% endif %}
 
   <section aria-label="Lista de mis reportes" data-vivo="mis-reportes">
     {% if mis_reportes %}

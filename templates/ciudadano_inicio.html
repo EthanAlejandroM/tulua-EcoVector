@@ -6,11 +6,29 @@
 
 {% block contenido %}
 {% set nav = 'mapa' %}
+{% set titulo_pagina = 'Mapa de riesgo' %}
 {% include "_barra.html" %}
 <main class="app app-ancha pagina-mapa">
+  <!-- Banner con video de Tuluá (decorativo, sin sonido) -->
+  <section class="hero-video" aria-labelledby="hero-titulo">
+    <video id="video-ciudad" autoplay muted loop playsinline preload="metadata" aria-hidden="true"
+           poster="{{ url_for('static', filename='img/ciudad-poster.jpg') }}">
+      <source src="{{ url_for('static', filename='video/ciudad.mp4') }}" type="video/mp4">
+    </video>
+    <div class="hero-velo" aria-hidden="true"></div>
+    <div class="hero-texto">
+      <p class="hero-saludo">Hola, {{ session.nombre.split()[0] }}</p>
+      <h2 id="hero-titulo">Cuidemos Tuluá de los mosquitos</h2>
+      <p>Reporta los criaderos que veas y sigue en el mapa el riesgo de tu barrio.</p>
+      <a class="boton hero-boton" href="{{ url_for('reportar') }}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        &nbsp;Reportar un criadero
+      </a>
+    </div>
+  </section>
+
   <header class="encabezado">
-    <h1>Mapa de riesgo</h1>
-    <p class="suave">Reportes en Tuluá · hola, {{ session.nombre.split()[0] }}</p>
+    <h2 class="mapa-subtitulo">Reportes en Tuluá</h2>
   </header>
 
   <div id="mapa" class="mapa" role="img" aria-label="Mapa de riesgo de Tuluá con los reportes ciudadanos"
@@ -26,6 +44,13 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+  // Respeta a quien pidió menos movimiento en su sistema: el video queda quieto.
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const v = document.getElementById("video-ciudad");
+    v.removeAttribute("autoplay"); v.pause();
+  }
+</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="{{ url_for('static', filename='js/barrios.js') }}"></script>
 <script src="{{ url_for('static', filename='js/mapa.js') }}"></script>

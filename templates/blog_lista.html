@@ -6,11 +6,18 @@
 
 {% block contenido %}
 {% set nav = 'blog' %}
+{% set titulo_pagina = 'Blog' %}
 {% include "_barra.html" %}
 <main class="app app-ancha blog">
+  <section class="banner banner-guacamayas" aria-label="Tuluá, naturaleza que cuidamos">
+    <div class="banner-texto">
+      <strong>Tuluá, naturaleza que cuidamos juntos</strong>
+      <p>Conoce cómo proteger tu casa y tu barrio.</p>
+    </div>
+  </section>
+
   <header class="encabezado encabezado-fila blog-cabeza">
     <div class="encabezado">
-      <h1>Blog</h1>
       <p class="suave">Consejos, noticias y campañas de Control de riesgo para prevenir el dengue en Tuluá.</p>
     </div>
     {% if session.rol == 'control_riesgo' %}
