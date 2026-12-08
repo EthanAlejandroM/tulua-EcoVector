@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import secrets
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 
@@ -70,6 +71,26 @@ CORREO_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 EXIGIR_VERIFICACION_A_TODOS = (
     os.getenv("EXIGIR_VERIFICACION_A_TODOS", "false").lower() == "true"
 )
+
+
+# Identificador de este arranque de Flask. Cambia cada vez que el servidor se reinicia
+# (también cuando el modo debug recarga por un cambio en el código). Las sesiones
+# abiertas antes del reinicio dejan de valer y la persona vuelve al inicio de sesión.
+ARRANQUE_ID = secrets.token_hex(8)
+# Páginas que se pueden ver sin sesión (no se redirigen al login)
+RUTAS_PUBLICAS = {"inicio", "informacion", "static", "api_registro", "api_sesion", "salir"}
+
+
+@app.before_request
+def cerrar_sesiones_de_otro_arranque():
+    if "usuario_id" not in session or session.get("arranque") == ARRANQUE_ID:
+        return None
+    session.clear()
+    if request.endpoint in RUTAS_PUBLICAS:
+        return None
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, mensaje="La sesión se cerró. Vuelve a iniciar sesión.", codigo=None), 401
+    return redirect(url_for("inicio"))
 
 
 # ---------------------------------------------------------------- utilidades
@@ -1065,6 +1086,7 @@ def api_sesion():
         uid=decodificado["uid"],
         nombre=usuario["nombre"],
         rol=usuario["rol"],
+        arranque=ARRANQUE_ID,
     )
 
     return jsonify(ok=True, destino=url_for("mapa"))
