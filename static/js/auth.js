@@ -83,6 +83,9 @@ $("tab-registro").addEventListener("click", () => {
   activarPestana("registro");
 });
 
+// Desde el pie de página, "/#registro" abre directamente el formulario de registro
+if (location.hash === "#registro") activarPestana("registro");
+
 // ---------------------------------------------------------------- aviso de control de riesgo
 
 document.querySelectorAll('input[name="rol"]').forEach((radio) => {
@@ -181,6 +184,23 @@ $("form-registro").addEventListener("submit", async (ev) => {
   const boton = ev.submitter;
 
   ocultar(caja);
+
+  // Las dos casillas son obligatorias (el servidor también lo comprueba)
+  const terminos = $("reg-terminos").checked;
+  const privacidad = $("reg-privacidad").checked;
+  if (!terminos || !privacidad) {
+    mostrar(
+      caja,
+      !terminos && !privacidad
+        ? "Debes aceptar los términos y condiciones y la política de privacidad para crear tu cuenta."
+        : !terminos
+          ? "Debes aceptar los términos y condiciones para crear tu cuenta."
+          : "Debes aceptar la política de privacidad para crear tu cuenta."
+    );
+    $(!terminos ? "reg-terminos" : "reg-privacidad").focus();
+    return;
+  }
+
   boton.disabled = true;
 
   const datos = {
@@ -190,6 +210,8 @@ $("form-registro").addEventListener("submit", async (ev) => {
     rol: document.querySelector(
       'input[name="rol"]:checked'
     ).value,
+    acepta_terminos: terminos,
+    acepta_privacidad: privacidad,
   };
 
   try {
