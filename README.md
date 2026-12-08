@@ -8,14 +8,18 @@ Ollama (modelo con visión) analiza la foto de cada reporte y lo clasifica en ri
 Si ya tenías el proyecto funcionando, esto es todo lo que tienes que hacer para ver la versión nueva:
 
 1. **Trae el código.** En la carpeta del proyecto: `git pull` (o descarga la rama que te pasen).
-2. **No hay librerías nuevas**, pero por si acaso, con el entorno activado:
+2. **Instala las librerías nuevas** (`openpyxl` para Excel y `fpdf2` para PDF), con el entorno activado:
    `pip install -r requirements.txt`
-3. **Ejecuta los dos scripts nuevos en pgAdmin**, sobre la base `tuluaeco_vector`
+3. **Ejecuta los scripts nuevos en pgAdmin**, sobre la base `tuluaeco_vector`
    (clic derecho en la base > Query Tool > abre el archivo > **F5**), en este orden:
    1. `sql/05_blog.sql`: crea la tabla del blog. Sin él, la sección **Blog** da error.
    2. `sql/06_barrios_tulua.sql`: carga los 79 barrios (aproximados) para dibujarlos en el mapa.
+   3. `sql/07_terminos_privacidad.sql`: guarda cuándo cada persona aceptó los términos y la política de
+      privacidad. **Sin él no se pueden crear cuentas nuevas.**
+   4. `sql/08_notificaciones.sql`: guarda hasta cuándo el ciudadano vio sus notificaciones. Sin él la campana
+      sale vacía (la app no se cae).
 
-   Los dos se pueden ejecutar más de una vez sin dañar nada.
+   Todos se pueden ejecutar más de una vez sin dañar nada.
 4. **Reinicia Flask** (`Ctrl+C` y otra vez `python app.py`) y recarga el navegador con `Ctrl+F5`.
 5. **Prueba con los dos roles** (lista de qué revisar en la sección "Qué hay en la app").
 
@@ -27,6 +31,43 @@ No hay que configurar nada nuevo en Firebase.
 entre "Inicia sesión" y "Regístrate". El video está en `static/video/login.mp4` (comprimido a 3,4 MB) y el logo en
 `static/img/logo.png`. Los estilos de esta pantalla están en `static/css/acceso.css`.
 
+**Notificaciones del ciudadano.** En la barra de arriba hay una campana con un contador rojo. Cada vez que
+Control de riesgo cambia el estado de un reporte (o le agrega una nota), el dueño del reporte ve el aviso; si
+tiene la página abierta, el contador se actualiza solo y aparece un mensaje abajo. Al abrir la campana los
+avisos quedan como vistos. Los avisos salen de `reporte_historial`; solo se guarda la fecha
+`usuarios.notificaciones_vistas_en` (`sql/08_notificaciones.sql`). Archivos: `templates/_barra.html`,
+`static/js/notificaciones.js` y `notificaciones_ciudadano()` en `app.py`.
+
+**Mapa de calor (Control de riesgo).** En el mapa del panel, el botón **Mapa de calor** cambia los puntos por
+manchas de calor. Los reportes de riesgo alto pesan más que los de riesgo bajo, y los filtros por estado
+también aplican. Usa el plugin Leaflet.heat, guardado en `static/js/vendor/leaflet-heat.js` (no depende de
+internet).
+
+**Exportar a Excel y PDF.** En **Reportes** (Control de riesgo) los botones **Excel** y **PDF** descargan los
+reportes del filtro elegido; en **Mis reportes** el ciudadano descarga los suyos. Se generan en el servidor con
+`openpyxl` y `fpdf2` (ver `requirements.txt`).
+
+**Banners y video.** La página **Mapa** del ciudadano abre con un banner con el video de Tuluá
+(`static/video/ciudad.mp4`, 1,5 MB, sin sonido) y el botón "Reportar un criadero". **Mis reportes** tiene el
+banner de hojas, **Blog** el de las guacamayas y **Quiénes somos** el de la vista aérea de la ciudad
+(`static/img/banner-*.jpg`, optimizadas para web).
+
+**Barra de título y soporte.** Todas las páginas con sesión muestran arriba el título de la página y, a la
+derecha, un botón con audífonos (**Soporte al cliente**) que lleva a "Contáctanos". Cada plantilla define su
+título con `{% set titulo_pagina = '...' %}` antes de `{% include "_barra.html" %}`.
+
+**Pie de página** (`templates/_pie.html`, `static/css/pie.css`). Sale en todas las páginas, también en el login.
+Tiene el logo, una descripción corta, los íconos de redes sociales (Facebook, Instagram, X, TikTok, YouTube y
+WhatsApp, por ahora con enlace `#`) y los enlaces a **Quiénes somos**, **Contáctanos**, **Preguntas frecuentes**,
+**Términos y condiciones** y **Política de privacidad**. Esas páginas están en `templates/informacion.html`
+(ruta `/informacion/<pagina>`) y se pueden abrir sin sesión. Los datos de contacto (correo y teléfono) son de
+ejemplo: cámbialos por los reales.
+
+**Términos y privacidad en el registro.** Para crear una cuenta hay que marcar las dos casillas. Si falta una,
+el navegador muestra el aviso y no envía nada; Flask también lo comprueba (`/api/registro`) y guarda la fecha de
+aceptación en `usuarios.terminos_aceptados_en` y `usuarios.privacidad_aceptada_en`. No hay que configurar nada
+en Firebase: la cuenta de Firebase solo se crea después de que Flask valida las casillas.
+
 **Menú lateral** (`templates/_barra.html`, `static/css/menu.css`, `static/js/menu.js`). Está en todas las páginas
 con sesión. Arriba muestra el logo, **EcoVector** y **Tuluá**. El botón redondo del borde lo pliega para dejar
 solo los íconos, y recuerda cómo lo dejaste. Abajo están el nombre del usuario y **Cerrar sesión**. En celular
@@ -34,8 +75,9 @@ se abre con el botón ☰ de arriba.
 
 | Ciudadano | Control de riesgo |
 |-----------|-------------------|
-| **Mapa**: mapa de riesgo con los barrios | **Mapa**: panel con indicadores, mapa con barrios y cola de trabajo |
+| **Mapa**: mapa de riesgo con los barrios | **Mapa**: mapa con barrios, cola de trabajo y barrios con más reportes |
 | **Mis reportes**: lista + botón "Reportar un criadero" | **Reportes**: todos los reportes con filtros |
+| | **Historial** (ícono de reloj): tarjetas de indicadores y últimos cambios de estado |
 | **Blog**: leer publicaciones | **Blog**: leer, **Crear blog** y eliminar publicaciones |
 
 **Blog.** Lo usa Control de riesgo para publicar consejos, noticias y campañas.
@@ -58,6 +100,9 @@ nombre del barrio, y Control de riesgo también ve cuántos reportes abiertos ti
 | Síntoma | Causa y solución |
 |---------|------------------|
 | La sección **Blog** da error | Falta ejecutar `sql/05_blog.sql`. |
+| Exportar dice "Falta instalar una librería" | Ejecuta `pip install -r requirements.txt` y reinicia Flask. |
+| La campana nunca muestra avisos | Falta ejecutar `sql/08_notificaciones.sql` (la consola de Flask dice `No se pudieron leer las notificaciones`). |
+| Al crear una cuenta sale un error del servidor | Falta ejecutar `sql/07_terminos_privacidad.sql` (la consola de Flask dice `column "terminos_aceptados_en" ... does not exist`). |
 | El mapa no muestra barrios | Falta ejecutar `sql/06_barrios_tulua.sql`, o hay que recargar con `Ctrl+F5`. |
 | "Sesión inválida" al ingresar o registrarse | Revisa que la **hora de Windows** esté sincronizada (Configuración > Hora > Sincronizar ahora). La consola de Flask muestra la causa exacta en la línea `verify_id_token falló: ...`. |
 | El registro dice "la cuenta ya existe" | La cuenta sí se creó: ingresa con ese correo desde "Inicia sesión". |
@@ -99,6 +144,15 @@ la imagen principal en `uploads/blog/`, igual que las fotos de los reportes.
 ### Barrios: ejecuta también `sql/06_barrios_tulua.sql`
 
 Carga los polígonos aproximados de 79 barrios (ver "Barrios en el mapa"). Va después de `02`.
+
+### Notificaciones: ejecuta también `sql/08_notificaciones.sql`
+
+Agrega `usuarios.notificaciones_vistas_en`, que marca hasta cuándo el ciudadano ya vio sus avisos.
+
+### Términos y privacidad: ejecuta también `sql/07_terminos_privacidad.sql`
+
+Agrega a `usuarios` las columnas con la fecha en que se aceptaron los términos y la política de privacidad.
+**Sin él, el registro de cuentas nuevas falla.** Las cuentas que ya existían quedan con esas fechas vacías.
 
 ### (Avance 2) `sql/03_reportes_ia.sql`
 
@@ -164,8 +218,9 @@ Entra con una cuenta de rol *Control de riesgo* (correo de un dominio autorizado
 
 | Ruta | Qué muestra |
 |---|---|
-| `/mapa` | Indicadores (reportes 7 días, riesgo alto abierto, pendientes, en atención, resueltos 7 días), mapa con filtro por estado, cola "Reportes por gestionar" (lo más grave primero) y barrios con más reportes abiertos |
-| `/reportes` | Lista con filtros por estado y por nivel de riesgo |
+| `/mapa` | Mapa con filtro por estado, cola "Reportes por gestionar" (lo más grave primero) y barrios con más reportes abiertos |
+| `/historial` | Indicadores (reportes 7 días, riesgo alto abierto, pendientes, en atención, resueltos 7 días) y los últimos 50 cambios de estado, con quién los hizo y la nota |
+| `/reportes` | Lista con filtros por estado y por nivel de riesgo, y botones para exportar a Excel o PDF |
 | `/reportes/<id>` | Foto, descripción, historial, análisis de IA, ubicación y **gestión del estado** (pendiente / en atención / resuelto, nota y foto del lugar resuelto) |
 
 Reglas: un reporte "resuelto" guarda quién y cuándo lo cerró (lo exige la base de datos). Al reabrirlo se limpia el cierre.
@@ -242,14 +297,16 @@ app.py            rutas, registro, sesión y control de roles
 db.py             conexión a PostgreSQL
 sincronizacion.py espejo Postgres → Firestore (flask --app app sincronizar)
 firestore.rules   reglas de seguridad de Firestore (se pegan en la consola)
-sql/              01 crear la base · 02 tablas, reglas (triggers) y datos iniciales
+sql/              01 crear la base · 02 tablas, reglas (triggers) y datos iniciales · 03-08 avances (IA, gestión, blog, barrios, términos, notificaciones)
 ia.py             Ollama: prompt, esquema JSON, cálculo de riesgo, cola en segundo plano
 fotos.py          validación y guardado seguro de fotos
 blog_html.py      limpieza del HTML del editor del blog (evita XSS)
-templates/        login, _barra (menú lateral), ciudadano_* (inicio, mis_reportes, reportar, reporte), control_* (panel, reportes, reporte), blog_* (lista, detalle, nuevo), mensajes
+templates/        login, _barra (menú lateral y barra de título), _pie (pie de página), informacion (quiénes somos, contacto, preguntas, términos, privacidad), ciudadano_* (inicio, mis_reportes, reportar, reporte), control_* (panel, historial, reportes, reporte), blog_* (lista, detalle, nuevo), mensajes
 static/           estilos, auth.js (Firebase), vivo.js (tiempo real), mapa/reportar.js (ciudadano), panel/gestion.js (control)
 uploads/          fotos de los reportes y del blog (se crea sola)
 datos/            barrios_tulua_aprox.geojson (fuente de sql/06)
-static/css/       estilos.css (general), acceso.css (login), menu.css (menú lateral), blog.css
-static/video/     video del login
+static/css/       estilos.css (general), acceso.css (login), menu.css (menú lateral y barra de título), pie.css (pie de página y páginas informativas), blog.css
+static/video/     videos del login y del banner del ciudadano
+static/img/       logo, banners (hojas, guacamayas, ciudad) y portadas de los videos
+static/js/vendor/ leaflet-heat.js (mapa de calor, licencia BSD)
 ```
